@@ -776,6 +776,7 @@
       <div class="card-sub" style="white-space:normal;" id="installText">iPhone: tap Share, then "Add to Home Screen". Android: tap the ⋮ menu, then "Install app". Once installed it opens with no signal.</div>
       <button class="add-btn" id="installBtn" hidden>Install App</button>
     </div>
+    <div class="hint" id="appVersion" style="text-align:center; margin:14px 0 0;">Storm Ops version 5.2</div>
   </div>
 
   <!-- CONTACTS VIEW -->
@@ -1850,7 +1851,8 @@ document.getElementById('locateBtnMaint').addEventListener('click', async ()=>{
   userLoc = userLoc && userLoc === loc ? userLoc : { ...loc, manual: true };
   statusEl.textContent = 'Finding shops nearby…'; statusEl.className = 'status-line';
   await findEverything({ force:true });
-  statusEl.textContent = liveResults.length + ' places found.'; statusEl.className = 'status-line ok';
+  if(shopState === 'failed'){ statusEl.textContent = 'Search failed' + (shopFailWhy ? ': ' + shopFailWhy : '') + '. Showing any saved copy.'; statusEl.className = 'status-line warn'; }
+  else { statusEl.textContent = liveResults.length + ' places found' + (shopFailWhy ? ' (servers got busy partway; tap Refresh later for more)' : '') + '.'; statusEl.className = 'status-line ok'; }
   renderMaintenance(); renderSales();
 });
 document.getElementById('maintAddressBtn').addEventListener('click', async ()=>{
@@ -1958,10 +1960,13 @@ function renderMaintenance(){
   const chips = document.getElementById('shopChips');
   const rows = {}; let total = 0;
   SHOP_LAYOUT.forEach(g=> g.cats.forEach(([cat])=>{ rows[cat] = shopRows(cat); total += rows[cat].length; }));
+  if(shopState === 'loading' && shopStarted && Date.now() - shopStarted > 100000){ shopState = 'failed'; shopFailWhy = shopFailWhy || 'took too long'; }
+  const st = document.getElementById('statusMaint');
+  if(st && shopState === 'loading' && total){ st.textContent = shopProgress; st.className = 'status-line'; }
   if(!total){
     chips.innerHTML = '';
-    results.innerHTML = shopState === 'loading' ? `<div class="empty-state">Searching for shops, fuel and repair near ${escapeHtml(a ? bareTown(a.town) : 'you')}…</div>`
-      : shopState === 'failed' ? `<div class="empty-state">The free map servers didn't answer (they get busy after storms). Nothing was found, but that doesn't mean there are no shops.<br>Wait a minute and tap ↻ Refresh above.</div>`
+    results.innerHTML = shopState === 'loading' ? `<div class="empty-state">${escapeHtml(shopProgress || 'Searching…')}<br><small>Shops show up here as they're found.</small></div>`
+      : shopState === 'failed' ? `<div class="empty-state">The free map servers didn't answer${shopFailWhy ? ' (' + escapeHtml(shopFailWhy) + ')' : ''}. They get busy after storms. That doesn't mean there are no shops.<br><button class="small-btn go" style="margin-top:10px" onclick="document.getElementById('locateBtnMaint').click()">↻ Try again</button></div>`
       : shopState === 'done' ? `<div class="empty-state">The free map data lists no shops near here. Try "Search near a different town" below, or a dealer button above.</div>`
       : `<div class="empty-state">Nothing loaded yet for this area.<br>Tap ↻ Refresh above.</div>`;
     return;
@@ -2428,20 +2433,19 @@ document.getElementById('mapAddressBtn').addEventListener('click', async ()=>{
 // Auto-expanding search. Gas stations are dense; a Vermeer or truck-repair
 // shop can be 100+ miles out. So we start tight and only widen the categories
 // that came back thin, instead of blowing the radius out for everything.
-const RADIUS_STEPS_MI = [20, 50, 75, 100, 125, 150, 200];
+const RADIUS_STEPS_MI = [15, 40, 80]; // was up to 200 mi; those huge searches could run for many minutes and look stuck
 const MIN_RESULTS = 4; // keep widening until each kind has 4 options to choose from
 
-async function queryOverpassFor(cats, radiusMeters){
+async function queryOverpassFor(cats, radiusMeters, ms = 25000){
+  // One set per category, each capped, so busy categories (fuel, food) can't crowd out the rest
   let parts = '';
-  cats.forEach(cat=>{
-    cat.filters.forEach(([k,v])=>{
-      parts += `node["${k}"="${v}"](around:${radiusMeters},${userLoc.lat},${userLoc.lng});`;
-      parts += `way["${k}"="${v}"](around:${radiusMeters},${userLoc.lat},${userLoc.lng});`;
-    });
+  cats.forEach((cat, i)=>{
+    const sel = cat.filters.map(([k,v])=> `nwr["${k}"="${v}"](around:${radiusMeters},${userLoc.lat.toFixed(5)},${userLoc.lng.toFixed(5)});`).join('');
+    parts += `(${sel})->.c${i};.c${i} out center 25;`;
   });
-  const query = `[out:json][timeout:30];(${parts});out center 300;`;
+  const query = `[out:json][timeout:20];${parts}`;
   let data;
-  try{ data = await overpass(query, 35000); }catch(e){ throw new Error('rate_limited'); }
+  try{ data = await overpass(query, ms, 2); }catch(e){ const err = new Error('rate_limited'); err.why = String(e && e.message || e); throw err; }
   return (data.elements || []).map(el=>{
     const lat = el.lat || (el.center && el.center.lat);
     const lng = el.lon || (el.center && el.center.lon);
@@ -2463,7 +2467,7 @@ async function queryOverpassFor(cats, radiusMeters){
   }).filter(Boolean);
 }
 
-var shopState = 'idle';
+var shopState = 'idle', shopProgress = '', shopFailWhy = '', shopStarted = 0;
 async function findEverything(opts = {}){
   const statusEl = document.getElementById('liveStatus');
   if(!userLoc){ statusEl.textContent = 'Tap "Find Everything Near Me" first.'; return; }
@@ -2491,6 +2495,8 @@ async function findEverything(opts = {}){
     return;
   }
   if(!navigator.onLine){ await useSaved('No signal.'); return; }
+  if(shopState === 'loading' && Date.now() - shopStarted < 90000) return; // one search at a time; two at once get throttled
+  shopStarted = Date.now();
 
   liveResults = [];
   shopState = 'loading'; renderMaintenance();
@@ -2500,8 +2506,12 @@ async function findEverything(opts = {}){
   let pending = LIVE_CATEGORIES.slice();
   let anyError = false;
 
-  for(let i = 0; i < RADIUS_STEPS_MI.length && pending.length; i++){
+  const deadline = Date.now() + 75000; // never look stuck: stop after ~75 s and show what came back
+  let failWhy = '';
+  for(let i = 0; i < RADIUS_STEPS_MI.length && pending.length && Date.now() < deadline; i++){
     const mi = RADIUS_STEPS_MI[i];
+    shopProgress = i === 0 ? `Searching within ${mi} miles…` : `Found ${liveResults.length} so far. Widening to ${mi} miles for ${pending.length} more kinds…`;
+    renderMaintenance();
     statusEl.textContent = i === 0
       ? `Searching within ${mi} miles…`
       : `Still thin on ${pending.map(c=>c.label).join(', ')}. Widening to ${mi} miles…`;
@@ -2514,9 +2524,9 @@ async function findEverything(opts = {}){
         liveResults.push(r);
         counts[r.catKey] = (counts[r.catKey] || 0) + 1;
       });
-      renderLiveResults();
+      renderLiveResults(); renderMaintenance();
     }catch(e){
-      anyError = true;
+      anyError = true; failWhy = e.why || e.message || '';
       if(e.message === 'rate_limited'){
         statusEl.textContent = 'Map servers are busy. Showing what loaded. Wait about a minute and tap again for the rest.';
       }
@@ -2529,6 +2539,7 @@ async function findEverything(opts = {}){
   }
 
   shopState = (!liveResults.length && anyError) ? 'failed' : 'done';
+  shopFailWhy = failWhy; shopProgress = '';
   if(!liveResults.length && anyError){ await useSaved('Search failed.'); renderMaintenance(); return; }
   liveResults.sort((a,b)=>a.dist-b.dist);
   liveCache[cacheKey] = liveResults;
@@ -5294,7 +5305,7 @@ function withTimeout(promise, ms){ return Promise.race([promise, new Promise((_,
 // Overpass (open map search) is free but its main server is often busy,
 // especially on phone carriers where many people share one address. Try the
 // public mirrors in turn before giving up.
-const APP_BUILD = '3.2';
+const APP_BUILD = '5.2';
 const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -5302,9 +5313,9 @@ const OVERPASS_SERVERS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ];
 let overpassFirst = 0; // start with whichever server answered last time
-async function overpass(query, ms = 35000){
+async function overpass(query, ms = 35000, maxServers = OVERPASS_SERVERS.length){
   let lastErr = null;
-  for(let n = 0; n < OVERPASS_SERVERS.length; n++){
+  for(let n = 0; n < Math.min(maxServers, OVERPASS_SERVERS.length); n++){
     const i = (overpassFirst + n) % OVERPASS_SERVERS.length;
     try{
       const resp = await withTimeout(fetch(OVERPASS_SERVERS[i], { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:'data=' + encodeURIComponent(query) }), ms);
@@ -5313,7 +5324,7 @@ async function overpass(query, ms = 35000){
       if(d.remark && /runtime error|timed out|out of memory/i.test(d.remark) && !(d.elements||[]).length) throw new Error(d.remark);
       overpassFirst = i;
       return d;
-    }catch(e){ lastErr = e; }
+    }catch(e){ lastErr = e; overpassFirst = (i + 1) % OVERPASS_SERVERS.length; }
   }
   throw lastErr || new Error('map search failed');
 }
