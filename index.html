@@ -284,6 +284,18 @@
   .cam-tile img{ width:100%; height:100px; object-fit:cover; display:block; background:#000; }
   .cam-tile span{ display:block; padding:6px 8px; font-size:12px; font-weight:600; line-height:1.25; }
   .cam-tile small{ font-weight:400; color:var(--text-dim); }
+  .map-wait{ height:100%; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:var(--text-dim); font-size:14px; }
+  .box-h{ width:30px; height:30px; border-radius:50%; background:#fff; border:3px solid #15803d; box-shadow:0 1px 4px rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; font-size:15px; color:#15803d; touch-action:none; }
+  .box-h.corner{ width:26px; height:26px; margin:2px; }
+  .leaflet-container.drawing{ cursor:crosshair; }
+  .cam-off{ height:100px; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--text-dim); background:var(--bg-2); }
+  .leaflet-popup .cam-off{ height:auto; padding:14px 8px; border-radius:6px; margin:4px 0; }
+  .cam-badge{ background:#d92d20; color:#fff; font-size:10px; padding:1px 5px; border-radius:4px; letter-spacing:.04em; }
+  .cam-video-ov{ position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,.92); display:none; flex-direction:column; justify-content:center; }
+  .cam-video-ov.show{ display:flex; }
+  .cam-video-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; color:#fff; }
+  .cam-video-ov video{ width:100%; max-height:70vh; background:#000; }
+  .cam-video-ov .hint{ color:#ccc; } .cam-video-ov a{ color:#8ff0b6; }
   .tab-badge{ position:absolute; top:3px; right:6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#d7263d; color:#fff; font-size:11px; line-height:18px; font-family:var(--font-mono); }
   .wt-sum{ display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
   .wt-pill{ border-radius:16px; padding:6px 11px; font-size:13px; font-weight:600; border:1px solid var(--line); background:var(--panel); }
@@ -776,7 +788,7 @@
       <div class="card-sub" style="white-space:normal;" id="installText">iPhone: tap Share, then "Add to Home Screen". Android: tap the ⋮ menu, then "Install app". Once installed it opens with no signal.</div>
       <button class="add-btn" id="installBtn" hidden>Install App</button>
     </div>
-    <div class="hint" id="appVersion" style="text-align:center; margin:14px 0 0;">Storm Ops version 5.2</div>
+    <div class="hint" id="appVersion" style="text-align:center; margin:14px 0 0;">Storm Ops version 5.3</div>
   </div>
 
   <!-- CONTACTS VIEW -->
@@ -827,7 +839,7 @@
     <button class="locate-btn secondary" id="ownerAddrBtn" style="margin-bottom:8px;">Look Up This Address</button>
     <div class="status-line" id="ownerStatus">Or tap a house on the map below.</div>
     <p class="section-label" style="margin-top:12px;">Tap a House</p>
-    <div class="mini-map" id="ownerPickMap" style="height:340px;"></div>
+    <div class="mini-map" id="ownerPickMap" style="height:340px;"><div class="map-wait">Load an area on the Here tab and this map opens on it.</div></div>
     <p class="mini-cap" id="ownerPickCap">Zoom in and tap the house you want. The owner shows up below.</p>
     <div id="ownerResult"></div>
     <div id="gmapBox"></div>
@@ -903,12 +915,12 @@
     <p class="hint">Draw an area and give it to a salesperson so nobody knocks the same doors. Each person keeps one color.</p>
     <div class="btn-row" style="margin-bottom:6px;">
       <button class="small-btn go" id="terrDrawBtn" type="button">✏️ Draw Territory</button>
-      <button class="small-btn" id="terrUndoBtn" type="button" hidden>↶ Undo</button>
+      <button class="small-btn" id="terrUndoBtn" type="button" hidden>↺ Start over</button>
       <button class="small-btn go" id="terrFinishBtn" type="button" hidden>Finish</button>
       <button class="small-btn" id="terrCancelBtn" type="button" hidden>Cancel</button>
       <button class="small-btn" id="terrSatBtn" type="button">🛰️ Satellite</button>
     </div>
-    <div class="status-line" id="terrStatus">Tap Draw Territory, then tap the corners of the area on the map.</div>
+    <div class="status-line" id="terrStatus">Tap Draw Territory, then press and drag on the map to draw the area.</div>
     <div id="salesMap" class="aff-map" style="height:380px;"></div>
     <div class="install-box" id="terrForm" hidden>
       <div class="field"><label>Territory name</label><input type="text" id="terrName"></div>
@@ -1011,7 +1023,7 @@
     <div class="status-line" id="mapStatus">Tap any lot to see the owner, add photos, or flag it. Switch to Satellite with the layer button on the map.</div>
     <div class="zone-bar" id="zoneBar">
       <button class="small-btn go" id="zoneDrawBtn" type="button">✏️ Draw Search Zone</button>
-      <button class="small-btn" id="zoneUndoBtn" type="button" hidden>Undo Point</button>
+      <button class="small-btn" id="zoneUndoBtn" type="button" hidden>↺ Start over</button>
       <button class="small-btn go" id="zoneFinishBtn" type="button" hidden>Finish Zone</button>
       <button class="small-btn" id="zoneCancelBtn" type="button" hidden>Cancel</button>
     </div>
@@ -1197,7 +1209,7 @@
       <div><span class="dot" style="background:#9aa1a8"></span>Gust under 40 <span class="dot" style="background:#ff8c1a"></span>40 to 57 mph <span class="dot" style="background:#e5242b"></span>58+ mph (severe)</div>
     </div>
     <p class="section-label" style="margin-top:14px;">Cameras Near the Damage</p>
-    <p class="hint">Live state traffic cameras (Iowa DOT, Illinois / Travel Midwest). Tap one on the map or below for the latest picture; tap a damaged spot or storm path to see the cameras closest to it.</p>
+    <p class="hint">Live state traffic cameras from Iowa, Illinois and Kentucky. Pictures refresh every minute; cameras marked ▶ LIVE also play video. Tap a damaged spot or storm path to see the closest cameras.</p>
     <div id="camList"></div>
     <p class="section-label" style="margin-top:14px;">Road Closures</p>
     <div id="roadList"></div>
@@ -1965,7 +1977,7 @@ function renderMaintenance(){
   if(st && shopState === 'loading' && total){ st.textContent = shopProgress; st.className = 'status-line'; }
   if(!total){
     chips.innerHTML = '';
-    results.innerHTML = shopState === 'loading' ? `<div class="empty-state">${escapeHtml(shopProgress || 'Searching…')}<br><small>Shops show up here as they're found.</small></div>`
+    results.innerHTML = shopState === 'loading' ? `<div class="empty-state">${escapeHtml(shopProgress || 'Searching…')}<br><small>${Date.now() - shopStarted > 25000 ? 'The free map servers are slow right now (common after storms). Still trying a backup server…' : 'Shops show up here as they\u2019re found.'}</small></div>`
       : shopState === 'failed' ? `<div class="empty-state">The free map servers didn't answer${shopFailWhy ? ' (' + escapeHtml(shopFailWhy) + ')' : ''}. They get busy after storms. That doesn't mean there are no shops.<br><button class="small-btn go" style="margin-top:10px" onclick="document.getElementById('locateBtnMaint').click()">↻ Try again</button></div>`
       : shopState === 'done' ? `<div class="empty-state">The free map data lists no shops near here. Try "Search near a different town" below, or a dealer button above.</div>`
       : `<div class="empty-state">Nothing loaded yet for this area.<br>Tap ↻ Refresh above.</div>`;
@@ -2496,7 +2508,7 @@ async function findEverything(opts = {}){
   }
   if(!navigator.onLine){ await useSaved('No signal.'); return; }
   if(shopState === 'loading' && Date.now() - shopStarted < 90000) return; // one search at a time; two at once get throttled
-  shopStarted = Date.now();
+  shopStarted = Date.now(); setTimeout(()=>{ if(shopState === "loading") renderMaintenance(); }, 26000);
 
   liveResults = [];
   shopState = 'loading'; renderMaintenance();
@@ -2609,6 +2621,7 @@ function renderLiveResults(){
 // differently; we auto-detect them from what the layer actually returns.
 // Endpoints below were verified against public county GIS directories.
 const COUNTY_PARCELS = {
+  'mcdonough|illinois': { url:'https://gis.wiu.edu/arcgis/rest/services/mcdonough_highway/MapServer/21', note:'County tax roll on the WIU GIS server: owner, mailing address, parcel, tax record link' },
   'cook|illinois':      { url:'https://gis12.cookcountyil.gov/traditional/rest/services/CookViewer3Parcels/MapServer/0', note:'PIN + address from the map; owner pulled from the Assessor records site' },
   'dupage|illinois':    { url:'https://gis.dupageco.org/arcgis/rest/services/DuPage_County_IL/ParcelsWithRealEstateCC/MapServer/0' },
   'kane|illinois':      { url:'https://gistech.countyofkane.org/arcgis/rest/services/KanePINList/MapServer/0' },
@@ -2623,21 +2636,38 @@ const STATE_PARCELS = {
 
 // Field names vary county to county; match on patterns instead of exact names.
 const FIELD_PATTERNS = {
-  owner:   [/^owner$/i, /owner_?name/i, /^own_?name/i, /taxname/i, /taxpayer/i, /^owner1$/i, /deed_?owner/i, /ownernme/i, /^name$/i],
-  parcel:  [/^pin\d*$/i, /^apn$/i, /parcel_?id/i, /^pin14/i, /^pin10/i, /tax_?id/i, /^parcel$/i, /^pid$/i],
+  owner:   [/^owner$/i, /^owner_?1?_?name_?1?$/i, /owner_?name/i, /^taxpayer_?(name)?1?$/i, /mailto_?name/i, /^own_?1?_?nam/i, /^owner_?1$/i, /^own_?name/i, /taxname/i, /taxpayer/i, /^owner1$/i, /deed_?owner/i, /ownernme/i, /^name$/i],
+  parcel:  [/^parcel_?(number|num|no)$/i, /^pin\d*$/i, /^apn$/i, /parcel_?id/i, /^pin14/i, /^pin10/i, /tax_?id/i, /^parcel$/i, /^pid$/i],
   address: [/situs/i, /site_?add/i, /street_?add/i, /^address$/i, /prop_?add/i, /^addr$/i],
-  mail:    [/mail_?add/i, /mailing/i, /^m_?addr/i, /owner_?add/i, /own_?addr/i, /^mail/i],
+  mail:    [/^owner_?1?_?addr(ess)?_?1?$/i, /^mailto_?addr(ess)?_?1?$/i, /mail_?add/i, /mailing/i, /^m_?addr/i, /owner_?add/i, /own_?addr/i, /^mail/i],
   acres:   [/acre/i, /^area$/i],
-  value:   [/assess/i, /^value$/i, /mkt_?val/i, /total_?val/i]
+  value:   [/assess/i, /^value$/i, /mkt_?val/i, /total_?val/i],
+  // a link to the county's own record page for the parcel (tax bill, assessor card)
+  link:    [/wedge_?url/i, /^(parcel_?|tax_?|prc_?|web_?)?(url|link|hyperlink)$/i, /url$/i, /link$/i]
 };
 
 function matchField(attrs, kind){
   const keys = Object.keys(attrs || {});
+  const has = k=>{ const v = attrs[k]; if(v === null || v === undefined) return false; if(typeof v === 'string') return v.trim() !== '' && (kind !== 'link' || /^https?:\/\//i.test(v.trim())); return kind !== 'link'; };
   for(const pat of FIELD_PATTERNS[kind]){
-    const hit = keys.find(k=> pat.test(k) && attrs[k] !== null && attrs[k] !== '' && attrs[k] !== undefined);
-    if(hit) return { field: hit, value: attrs[hit] };
+    const hit = keys.find(k=> pat.test(k) && has(k));
+    if(hit){
+      let value = typeof attrs[hit] === 'string' ? attrs[hit].replace(/\s+/g, ' ').trim() : attrs[hit];
+      if(kind === 'owner' && OWNER_PLACEHOLDER.test(String(value))) continue;
+      if(kind === 'mail') value = fullMailing(attrs, hit, value);
+      if(kind === 'link') value = String(value).replace(/^http:\/\//i, 'https://');
+      return { field: hit, value };
+    }
   }
   return null;
+}
+async function copyText(t, msg){ try{ await navigator.clipboard.writeText(t); toast(msg || 'Copied.'); }catch(e){ prompt('Copy this:', t); } }
+// Tax rolls often split the mailing address (owner1_address1 / _address2 / _csz).
+function fullMailing(attrs, field, first){
+  const m = field.match(/^(.*?)(addr(?:ess)?)_?1$/i); if(!m) return first;
+  const pre = m[1].toLowerCase(), keys = Object.keys(attrs);
+  const get = re=>{ const k = keys.find(k=> k.toLowerCase().startsWith(pre) && re.test(k.slice(pre.length))); const v = k && attrs[k]; return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''; };
+  return [first, get(/^addr(ess)?_?2$/i), get(/^(csz|city_?st(ate)?_?zip|city)$/i)].filter(Boolean).join(', ');
 }
 
 let customCounties = {};
@@ -2702,7 +2732,8 @@ function parcelSourceFor(county, state){
   const c = (county||'').toLowerCase().replace(/\s*county\s*/,'').trim();
   const s = (state||'').toLowerCase().trim();
   const key = c + '|' + s;
-  return customCounties[key] || COUNTY_PARCELS[key] || STATE_PARCELS[s] || null;
+  const mine = customCounties[key];
+  return (mine && !mine.auto ? mine : null) || COUNTY_PARCELS[key] || mine || STATE_PARCELS[s] || null;
 }
 
 async function lookupParcel(lat, lng, county, state){
@@ -2714,8 +2745,12 @@ async function lookupParcel(lat, lng, county, state){
   try{
     const data = await fetchJSON(url, {}, 20000);
     if(data.error) return { status:'error', message: data.error.message || 'county server error', src };
-    const feat = (data.features || [])[0];
-    if(!feat) return { status:'no_parcel', src };
+    const feats = data.features || [];
+    if(!feats.length) return { status:'no_parcel', src };
+    // Several shapes can cover one point (a road or city-wide polygon under the lot): take the
+    // smallest one that names an owner.
+    const size = f=>{ const r = f.geometry && f.geometry.rings && f.geometry.rings[0]; if(!r) return Infinity; let a = 0; for(let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a); };
+    const feat = feats.slice().sort((x, y)=> (!!matchField(y.attributes, 'owner') - !!matchField(x.attributes, 'owner')) || size(x) - size(y))[0];
     const a = feat.attributes || {};
     return {
       status:'ok', src, attrs:a, rings: (feat.geometry && feat.geometry.rings) || null,
@@ -2724,7 +2759,8 @@ async function lookupParcel(lat, lng, county, state){
       address: matchField(a,'address'),
       mail:    matchField(a,'mail'),
       acres:   matchField(a,'acres'),
-      value:   matchField(a,'value')
+      value:   matchField(a,'value'),
+      link:    matchField(a,'link')
     };
   }catch(e){
     return { status:'fetch_failed', message:e.message, src };
@@ -3052,7 +3088,7 @@ function initMap(){
   new CenterCtl().addTo(leafletMap);
 
   drawCityOutlines(leafletMap);
-  leafletMap.on('click', e=>{ if(pickingSpot) usePickedSpot(e.latlng.lat, e.latlng.lng); else if(zoneDraft) addZonePoint(e); else onMapClick(e); });
+  leafletMap.on('click', e=>{ if(pickingSpot) usePickedSpot(e.latlng.lat, e.latlng.lng); else if(zoneDraft) return; else onMapClick(e); });
   leafletMap.on('dragstart', ()=>{ myDotFollow = false; });
   // long-press (or right-click) drops a pin where GPS can't be trusted
   leafletMap.on('contextmenu', e=> dropPinMenu(leafletMap, e.latlng));
@@ -3174,6 +3210,7 @@ function miniMap(elId, lat, lng, rings, opts = {}){
   const el = document.getElementById(elId);
   if(!el || typeof L === 'undefined'){ if(el) el.innerHTML = '<div class="cat-empty">Map needs signal the first time.</div>'; return; }
   dropMiniMap(elId);
+  const wait = el.querySelector('.map-wait'); if(wait) wait.remove();
   const m = L.map(el, { zoomControl:true, attributionControl:false, scrollWheelZoom:false, zoomAnimation:false, fadeAnimation:false, markerZoomAnimation:false }).setView([lat, lng], opts.zoom || 19);
   m.setMaxZoom(21);
   addBaseSwitch(m, [['Satellite', satelliteLayer(true)], ['Map', streetLayer(21)]], 'stormops:minibase', opts.streets ? 'Map' : 'Satellite');
@@ -3728,39 +3765,121 @@ function renderMarks(){
   }).join('') : `<div class="cat-empty">${marks.length ? 'None of that kind.' : 'No flagged properties yet.'}</div>`);
 }
 
+// ========== BOX DRAWING (every map) ==========
+// Press, drag to the size you want, let go. The box then gets round handles:
+// drag a corner to resize, drag the middle one to move it. Drag on the map
+// again to start over. Taps do nothing, so a stray touch never adds a corner.
+function makeBoxDrawer(map, opts){
+  const el = map.getContainer();
+  let active = false, startLL = null, rect = null, handles = [], mover = null, pid = null;
+  const style = { color:'#15803d', weight:3, dashArray:'6 4', fillColor:'#22c55e', fillOpacity:.15, interactive:false };
+  const hIcon = (cls, txt)=> L.divIcon({ className:'', html:`<div class="box-h ${cls}">${txt || ''}</div>`, iconSize:[30, 30], iconAnchor:[15, 15] });
+  function lockMap(on){
+    if(on){ map.dragging.disable(); map.doubleClickZoom.disable(); if(map.boxZoom) map.boxZoom.disable(); el.style.touchAction = 'none'; el.classList.add('drawing'); }
+    else{ map.dragging.enable(); map.doubleClickZoom.enable(); if(map.boxZoom) map.boxZoom.enable(); el.style.touchAction = ''; el.classList.remove('drawing'); }
+  }
+  function clearHandles(){ handles.forEach(h=>map.removeLayer(h)); handles = []; if(mover){ map.removeLayer(mover); mover = null; } }
+  function placeHandles(){
+    clearHandles(); if(!rect) return;
+    const b = rect.getBounds();
+    const corners = [b.getNorthWest(), b.getNorthEast(), b.getSouthEast(), b.getSouthWest()];
+    corners.forEach((c, i)=>{
+      const h = L.marker(c, { icon: hIcon('corner'), draggable:true, zIndexOffset:1000, keyboard:false }).addTo(map);
+      h.on('drag', ()=>{ const opp = corners[(i + 2) % 4]; rect.setBounds(L.latLngBounds(opp, h.getLatLng())); syncHandles(h); });
+      h.on('dragend', ()=>{ placeHandles(); changed(); });
+      handles.push(h);
+    });
+    mover = L.marker(b.getCenter(), { icon: hIcon('move', '✥'), draggable:true, zIndexOffset:1000, keyboard:false }).addTo(map);
+    let from = null, b0 = null;
+    mover.on('dragstart', ()=>{ from = mover.getLatLng(); b0 = rect.getBounds(); });
+    mover.on('drag', ()=>{ const p = mover.getLatLng(), dy = p.lat - from.lat, dx = p.lng - from.lng;
+      rect.setBounds(L.latLngBounds([b0.getSouth() + dy, b0.getWest() + dx], [b0.getNorth() + dy, b0.getEast() + dx])); syncHandles(mover); });
+    mover.on('dragend', ()=>{ placeHandles(); changed(); });
+  }
+  function syncHandles(skip){
+    const b = rect.getBounds(), c = [b.getNorthWest(), b.getNorthEast(), b.getSouthEast(), b.getSouthWest()];
+    handles.forEach((h, i)=>{ if(h !== skip) h.setLatLng(c[i]); });
+    if(mover && mover !== skip) mover.setLatLng(b.getCenter());
+  }
+  function changed(){ if(opts.onChange) opts.onChange(!!rect); }
+  const ll = ev=> map.mouseEventToLatLng(ev);
+  const skipTarget = ev=> ev.target.closest('.leaflet-control, .box-h, .leaflet-marker-icon, .base-switch');
+  el.addEventListener('pointerdown', ev=>{
+    if(!active || skipTarget(ev) || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    if(pid !== null) return; // a second finger: let it be
+    ev.preventDefault(); ev.stopPropagation();
+    pid = ev.pointerId; try{ el.setPointerCapture(pid); }catch(e){}
+    startLL = ll(ev);
+  }, true);
+  el.addEventListener('pointermove', ev=>{
+    if(!active || ev.pointerId !== pid || !startLL) return;
+    const p = ll(ev);
+    if(map.latLngToContainerPoint(p).distanceTo(map.latLngToContainerPoint(startLL)) < 6) return;
+    clearHandles();
+    const b = L.latLngBounds(startLL, p);
+    if(rect) rect.setBounds(b); else rect = L.rectangle(b, style).addTo(map);
+  }, true);
+  const up = ev=>{
+    if(ev.pointerId !== pid) return;
+    pid = null; startLL = null;
+    if(!active || !rect) return;
+    const b = rect.getBounds();
+    if(map.latLngToContainerPoint(b.getNorthWest()).distanceTo(map.latLngToContainerPoint(b.getSouthEast())) < 24){ map.removeLayer(rect); rect = null; changed(); return; }
+    placeHandles(); changed();
+  };
+  el.addEventListener('pointerup', up, true);
+  el.addEventListener('pointercancel', up, true);
+  return {
+    get active(){ return active; },
+    start(points){
+      this.stop(); active = true; lockMap(true);
+      if(points && points.length > 2){ rect = L.rectangle(L.latLngBounds(points), style).addTo(map); placeHandles(); map.fitBounds(rect.getBounds(), { padding:[40, 40] }); }
+      changed();
+    },
+    clear(){ clearHandles(); if(rect){ map.removeLayer(rect); rect = null; } changed(); },
+    points(){ if(!rect) return null; const b = rect.getBounds(); return [[b.getNorth(), b.getWest()], [b.getNorth(), b.getEast()], [b.getSouth(), b.getEast()], [b.getSouth(), b.getWest()]]; },
+    stop(){ active = false; pid = null; startLL = null; clearHandles(); if(rect){ map.removeLayer(rect); rect = null; } lockMap(false); }
+  };
+}
+const BOX_HELP = 'Press and drag on the map to draw a box. Drag the round corners to resize, or the middle one to move it. Zoom with + and −.';
+
 // ========== SEARCH ZONES ==========
 // Draw an outline on the map, give it to a worker, and track it to done.
 // "Outage" and "Hard hit" zones mark areas worth targeting from the outage
 // map and storm reports.
 const ZONE_COLORS = ['#ff9f40','#5cc8ff','#c77dff','#4cd27a','#ff5c8a','#ffd166','#2ec4b6','#f15bb5'];
 const ZONE_STATUS = ['Not started','In progress','Done'];
-let zoneDraft = null, zoneDraftLayer = null;
+let zoneDraft = null, zoneBox = null, zoneResizeId = null;
 function setDrawUi(on){
   document.getElementById('zoneDrawBtn').hidden = on;
   ['zoneUndoBtn','zoneFinishBtn','zoneCancelBtn'].forEach(id=> document.getElementById(id).hidden = !on);
   document.body.classList.toggle('drawing', on);
 }
-document.getElementById('zoneDrawBtn').addEventListener('click', ()=>{
+function zoneBoxer(){ if(!zoneBox) zoneBox = makeBoxDrawer(leafletMap, { onChange: has=>{ zoneDraft = has ? zoneBox.points() : []; document.getElementById('zoneFinishBtn').disabled = !has; setStatus('mapStatus', has ? 'Drag the round corners to resize, or the middle to move it. Then tap ' + (zoneResizeId ? 'Save Size.' : 'Finish Zone.') : BOX_HELP); } }); return zoneBox; }
+function startZoneBox(points, resizeId){
   if(typeof L === 'undefined'){ toast('The map needs to load once with signal first.'); return; }
-  initMap();
-  zoneDraft = []; setDrawUi(true);
-  setStatus('mapStatus', 'Tap the map around the area, corner by corner. Then tap Finish Zone.');
-});
-function addZonePoint(e){
-  zoneDraft.push([e.latlng.lat, e.latlng.lng]);
-  if(zoneDraftLayer) leafletMap.removeLayer(zoneDraftLayer);
-  zoneDraftLayer = (zoneDraft.length > 2 ? L.polygon(zoneDraft, { color:'#ffd166', weight:2, dashArray:'4 4', fillOpacity:.15 }) : L.polyline(zoneDraft, { color:'#ffd166', weight:3 })).addTo(leafletMap);
-  setStatus('mapStatus', `${zoneDraft.length} corner${zoneDraft.length>1?'s':''}. ${zoneDraft.length < 3 ? 'Need at least 3.' : 'Tap Finish Zone when it covers the area.'}`);
+  initMap(); zoneResizeId = resizeId || null; zoneDraft = [];
+  setDrawUi(true);
+  document.getElementById('zoneFinishBtn').textContent = resizeId ? 'Save Size' : 'Finish Zone';
+  zoneBoxer().start(points);
+  document.getElementById('leafletMap').scrollIntoView({ behavior:'smooth', block:'center' });
 }
+document.getElementById('zoneDrawBtn').addEventListener('click', ()=> startZoneBox());
+function resizeZone(id){ const z = zones.find(x=>x.id===id); if(z) startZoneBox(z.points, id); }
 function cancelZoneDraft(){
-  zoneDraft = null; if(zoneDraftLayer){ leafletMap.removeLayer(zoneDraftLayer); zoneDraftLayer = null; }
+  zoneDraft = null; zoneResizeId = null; if(zoneBox) zoneBox.stop();
   setDrawUi(false); setStatus('mapStatus', '');
 }
-document.getElementById('zoneUndoBtn').addEventListener('click', ()=>{ if(!zoneDraft || !zoneDraft.length) return; zoneDraft.pop(); const p = zoneDraft.slice(); zoneDraft = []; if(zoneDraftLayer){ leafletMap.removeLayer(zoneDraftLayer); zoneDraftLayer = null; } p.forEach(([lat,lng])=>addZonePoint({ latlng:{ lat, lng } })); });
+document.getElementById('zoneUndoBtn').addEventListener('click', ()=>{ if(zoneBox) zoneBox.clear(); });
 document.getElementById('zoneCancelBtn').addEventListener('click', cancelZoneDraft);
-document.getElementById('zoneFinishBtn').addEventListener('click', ()=>{
-  if(!zoneDraft || zoneDraft.length < 3){ toast('Tap at least 3 corners.'); return; }
-  sheetMode = { kind:'zone', id:null, points: zoneDraft.slice() };
+document.getElementById('zoneFinishBtn').addEventListener('click', async ()=>{
+  const pts = zoneBox && zoneBox.points();
+  if(!pts){ toast('Drag on the map to draw the box first.'); return; }
+  if(zoneResizeId){
+    const z = zones.find(x=>x.id===zoneResizeId); if(z){ z.points = pts; z.updated = Date.now(); await saveZones(); }
+    cancelZoneDraft(); renderZones(); refreshMapMarkers(); toast('Zone resized.'); return;
+  }
+  sheetMode = { kind:'zone', id:null, points: pts };
   document.getElementById('znName').value = 'Zone ' + (zones.length + 1);
   document.getElementById('znWorker').value = '';
   document.getElementById('znNotes').value = '';
@@ -3784,8 +3903,7 @@ async function saveZoneSheet(){
     const color = ZONE_COLORS.find(c=>!used.has(c)) || ZONE_COLORS[zones.length % ZONE_COLORS.length];
     const kc = kind === 'outage' ? '#8a8a8a' : kind === 'hit' ? '#ff2d55' : color;
     zones.push({ id:'z_' + Date.now(), name, worker, notes, kind, color: kc, status:'Not started', points: sheetMode.points, time: Date.now(), areaId: currentAreaId });
-    if(zoneDraftLayer){ leafletMap.removeLayer(zoneDraftLayer); zoneDraftLayer = null; }
-    zoneDraft = null; setDrawUi(false);
+    cancelZoneDraft();
   }
   await saveZones();
   closeSheet();
@@ -3821,7 +3939,7 @@ function drawZones(){
     const done = z.status === 'Done';
     L.polygon(z.points, { color:z.color, weight:3, fillColor:z.color, fillOpacity: done ? .06 : .18, dashArray: done ? '2 6' : null })
       .bindTooltip(`${z.kind === 'outage' ? '⚡ ' : z.kind === 'hit' ? '🌪️ ' : ''}${z.name}${z.worker ? ' · ' + z.worker : ''}${done ? ' ✓' : ''}`, { permanent:true, direction:'center', className:'zone-label' })
-      .bindPopup(`<div class="popup-title">${escapeHtml(z.name)}</div>${z.worker ? 'Assigned to ' + escapeHtml(z.worker) + '<br>' : ''}${escapeHtml(z.status)}${z.notes ? '<br>' + escapeHtml(z.notes) : ''}<div class="popup-links"><a href="#" onclick="cycleZone('${z.id}'); return false;">↻ Change status</a><a href="#" onclick="editZone('${z.id}'); return false;">✏️ Edit</a></div>`)
+      .bindPopup(`<div class="popup-title">${escapeHtml(z.name)}</div>${z.worker ? 'Assigned to ' + escapeHtml(z.worker) + '<br>' : ''}${escapeHtml(z.status)}${z.notes ? '<br>' + escapeHtml(z.notes) : ''}<div class="popup-links"><a href="#" onclick="cycleZone('${z.id}'); return false;">↻ Change status</a><a href="#" onclick="resizeZone('${z.id}'); return false;">⤡ Resize</a><a href="#" onclick="editZone('${z.id}'); return false;">✏️ Edit</a></div>`)
       .addTo(mapLayers.zones);
   });
 }
@@ -3840,6 +3958,7 @@ function renderZones(){
       <div class="card-actions">
         <button class="icon-btn" onclick="zoomZone('${z.id}')" aria-label="Show on map">📍</button>
         <button class="icon-btn" onclick="shareZone('${z.id}')" aria-label="Share">📤</button>
+        <button class="icon-btn" onclick="resizeZone('${z.id}')" aria-label="Resize on map">⤡</button>
         <button class="icon-btn" onclick="editZone('${z.id}')" aria-label="Edit">✏️</button>
         <button class="icon-btn del" onclick="deleteZone('${z.id}')" aria-label="Delete">×</button>
       </div>
@@ -4159,7 +4278,7 @@ function townSectionHtml(a){
     const pick = (g, n = 1)=> offices.filter(o=>o.group === g).slice(0, n);
     const hall = pick('hall')[0];
     rows += hall ? phoneRow(hall.name, (hall.address || 'Town hall') + ' · ' + hall.dist.toFixed(1) + ' mi', hall.phone || info.phone, '🏛️', hall.web || site)
-      : phoneRow(`${town} town / village hall`, info.phone ? 'Main number from Wikidata' : 'Not in the open map data. Use the website button below for the main number.', info.phone, '🏛️', site);
+      : phoneRow(`${town} city or village hall`, info.phone ? 'Main number from Wikidata' : 'Not in the open map data. Use the website button below for the main number.', info.phone, '🏛️', site);
     if(info.mayor) rows += phoneRow(`Mayor / village president: ${info.mayor}`, `From Wikidata${info.mayorSince ? ', in office since ' + info.mayorSince : ''}. It can be out of date, so confirm with the town hall.`, '', '🎖️', '');
     [['roads', 2], ['building', 1], ['police', 1], ['fire', 1], ['ema', 1]].forEach(([g, n])=> pick(g, n).forEach(o=>{
       const G = OFFICE_GROUPS.find(x=>x.key === g);
@@ -4444,67 +4563,27 @@ document.getElementById('terrSatBtn').addEventListener('click', ()=>{
   salesMap.removeLayer(salesSat ? salesBase.streets : salesBase.sat); (salesSat ? salesBase.sat : salesBase.streets).addTo(salesMap);
   document.getElementById('terrSatBtn').textContent = salesSat ? '🗺️ Streets' : '🛰️ Satellite';
 });
-// Drawing works with a finger: drag to draw a box, or tap corner by
-// corner for an odd shape. While drawing, the map stops panning so the finger draws instead
-// (zoom with the + / - buttons).
-let terrUndo = []; // draft length before each tap or stroke, so Undo removes a whole stroke
+// Territories use the same press-and-drag box as search zones, with handles to resize or move.
+let terrBox = null, terrResizeId = null;
 function salesDrawEvents(){
-  const el = salesMap.getContainer();
-  let stroke = null, moved = false;
-  const ll = ev=> salesMap.mouseEventToLatLng(ev);
-  el.addEventListener('pointerdown', ev=>{
-    if(!terrDraft || ev.target.closest('.leaflet-control')) return;
-    ev.preventDefault(); try{ el.setPointerCapture(ev.pointerId); }catch(e){}
-    stroke = [ll(ev)]; moved = false;
-  });
-  el.addEventListener('pointermove', ev=>{
-    if(!terrDraft || !stroke) return;
-    const p = ll(ev), last = stroke[stroke.length - 1];
-    const px = salesMap.latLngToContainerPoint(p).distanceTo(salesMap.latLngToContainerPoint(last));
-    if(px < 8) return;
-    moved = true; stroke[1] = p;
-    // drag = a straight-edged box from where the finger went down to where it is now
-    if(terrDraftLayer) salesMap.removeLayer(terrDraftLayer);
-    terrDraftLayer = L.rectangle(L.latLngBounds(stroke[0], p), { color:'#ffd166', weight:3, dashArray:'4 4', fillOpacity:.15, interactive:false }).addTo(salesMap);
-  });
-  const end = ev=>{
-    if(!terrDraft || !stroke) return;
-    const pts = stroke; stroke = null;
-    terrUndo.push(terrDraft.length);
-    if(!moved){ addTerrPoint(pts[0].lat, pts[0].lng); return; }
-    // a box replaces whatever was drafted, so a redo is just another drag
-    const b = L.latLngBounds(pts[0], pts[1] || pts[0]);
-    if(salesMap.latLngToContainerPoint(b.getNorthWest()).distanceTo(salesMap.latLngToContainerPoint(b.getSouthEast())) < 20){ terrUndo.pop(); return; } // ended where it started
-    terrUndo = [0]; terrDraft = [];
-    if(terrDraftLayer){ salesMap.removeLayer(terrDraftLayer); terrDraftLayer = null; }
-    [[b.getNorth(), b.getWest()], [b.getNorth(), b.getEast()], [b.getSouth(), b.getEast()], [b.getSouth(), b.getWest()]].forEach(([a, c])=> addTerrPoint(a, c));
-  };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
+  terrBox = makeBoxDrawer(salesMap, { onChange: has=>{ terrDraft = has ? terrBox.points() : []; document.getElementById('terrFinishBtn').disabled = !has;
+    setStatus('terrStatus', has ? 'Drag the round corners to resize, or the middle to move it. Then tap ' + (terrResizeId ? 'Save Size.' : 'Finish.') : BOX_HELP); } });
 }
 function terrDrawUi(on){
-  if(salesMap){
-    const el = salesMap.getContainer();
-    if(on){ salesMap.dragging.disable(); salesMap.touchZoom.disable(); salesMap.doubleClickZoom.disable(); el.style.touchAction = 'none'; el.classList.add('drawing'); }
-    else{ salesMap.dragging.enable(); salesMap.touchZoom.enable(); salesMap.doubleClickZoom.enable(); el.style.touchAction = ''; el.classList.remove('drawing'); }
-  }
   document.getElementById('terrDrawBtn').hidden = on;
   ['terrUndoBtn','terrFinishBtn','terrCancelBtn'].forEach(id=> document.getElementById(id).hidden = !on);
 }
-function addTerrPoint(lat, lng){
-  terrDraft.push([lat, lng]);
-  if(terrDraftLayer) salesMap.removeLayer(terrDraftLayer);
-  terrDraftLayer = (terrDraft.length > 2 ? L.polygon(terrDraft, { color:'#ffd166', weight:3, dashArray:'4 4', fillOpacity:.15, interactive:false }) : L.polyline(terrDraft, { color:'#ffd166', weight:3, interactive:false })).addTo(salesMap);
-  setStatus('terrStatus', terrDraft.length < 3 ? 'Keep tapping corners, or drag across the map to draw a box instead.' : 'Tap Finish when it covers the area. Drag again to redo the box.');
-}
-function cancelTerrDraft(){ terrDraft = null; if(terrDraftLayer){ salesMap.removeLayer(terrDraftLayer); terrDraftLayer = null; } terrDrawUi(false); setStatus('terrStatus', ''); }
-document.getElementById('terrDrawBtn').addEventListener('click', ()=>{
+function cancelTerrDraft(){ terrDraft = null; terrResizeId = null; if(terrBox) terrBox.stop(); terrDrawUi(false); setStatus('terrStatus', ''); }
+function startTerrBox(points, resizeId){
   if(!salesMap) openSalesMap(); if(!salesMap) return;
-  terrDraft = []; terrUndo = []; terrDrawUi(true); document.getElementById('terrForm').hidden = true;
-  setStatus('terrStatus', 'Drag across the map to draw a box, or tap corners one by one for an odd shape. Use + / − to zoom.');
+  terrResizeId = resizeId || null; terrDraft = []; terrDrawUi(true); document.getElementById('terrForm').hidden = true;
+  document.getElementById('terrFinishBtn').textContent = resizeId ? 'Save Size' : 'Finish';
+  terrBox.start(points);
   document.getElementById('salesMap').scrollIntoView({ behavior:'smooth', block:'center' });
-});
-document.getElementById('terrUndoBtn').addEventListener('click', ()=>{ if(!terrDraft || !terrDraft.length) return; const p = terrDraft.slice(0, terrUndo.length ? terrUndo.pop() : terrDraft.length - 1); terrDraft = []; if(terrDraftLayer){ salesMap.removeLayer(terrDraftLayer); terrDraftLayer = null; } p.forEach(([a,b])=>addTerrPoint(a, b)); if(!p.length) setStatus('terrStatus', 'Drag across the map to draw a box, or tap corners one by one for an odd shape.'); });
+}
+document.getElementById('terrDrawBtn').addEventListener('click', ()=> startTerrBox());
+function resizeTerritory(id){ const t = territories.find(x=>x.id===id); if(t) startTerrBox(t.points, id); }
+document.getElementById('terrUndoBtn').addEventListener('click', ()=>{ if(terrBox) terrBox.clear(); });
 document.getElementById('terrCancelBtn').addEventListener('click', cancelTerrDraft);
 function fillRepNames(){
   const names = new Set(territories.map(t=>t.rep).concat(roster.map(r=>r.name)).filter(Boolean));
@@ -4520,9 +4599,15 @@ function openTerrForm(t){
   fillRepNames();
   const f = document.getElementById('terrForm'); f.hidden = false; f.scrollIntoView({ behavior:'smooth', block:'center' });
 }
-document.getElementById('terrFinishBtn').addEventListener('click', ()=>{
-  if(!terrDraft || terrDraft.length < 3){ toast('Tap at least 3 corners.'); return; }
-  openTerrForm(null);
+document.getElementById('terrFinishBtn').addEventListener('click', async ()=>{
+  const pts = terrBox && terrBox.points();
+  if(!pts){ toast('Drag on the map to draw the box first.'); return; }
+  if(terrResizeId){
+    const t = territories.find(x=>x.id === terrResizeId);
+    if(t){ t.points = pts; t.updated = Date.now(); delete t.homes; await saveTerritories(); setTimeout(()=> loadTerritoryHomes(t.id), 50); }
+    cancelTerrDraft(); drawTerritories(); renderTerritories(); setStatus('terrStatus', 'Territory resized. Reloading the homes inside.', 'ok'); return;
+  }
+  terrDraft = pts; openTerrForm(null);
 });
 document.getElementById('terrFormCancel').addEventListener('click', ()=>{ document.getElementById('terrForm').hidden = true; if(!terrEditId) cancelTerrDraft(); terrEditId = null; });
 document.getElementById('terrSaveBtn').addEventListener('click', async ()=>{
@@ -4533,11 +4618,10 @@ document.getElementById('terrSaveBtn').addEventListener('click', async ()=>{
     const t = territories.find(x=>x.id === terrEditId);
     Object.assign(t, { name, rep, notes, updated: Date.now() });
   }else{
-    const nt = { id:'t_' + Date.now(), name, rep, notes, points: terrDraft.slice(), time: Date.now(), areaId: currentAreaId };
+    const nt = { id:'t_' + Date.now(), name, rep, notes, points: (terrBox && terrBox.points()) || terrDraft.slice(), time: Date.now(), areaId: currentAreaId };
     territories.push(nt);
     setTimeout(()=> loadTerritoryHomes(nt.id), 50);
-    if(terrDraftLayer){ salesMap.removeLayer(terrDraftLayer); terrDraftLayer = null; }
-    terrDraft = null; terrDrawUi(false);
+    cancelTerrDraft();
   }
   territories.forEach(t=> t.color = repColor(t.rep));
   await saveTerritories();
@@ -4742,7 +4826,7 @@ function renderTerritories(){
     const n = leadsIn(t).length;
     return `<div class="card"><span class="terr-sw" style="background:${t.color || repColor(t.rep)}"></span>
       <div class="card-body"><div class="card-name">${escapeHtml(t.name)}</div><div class="card-sub wrap">${(()=>{ const [y, x] = terrCenter(t), k = cityOf(y, x); return k ? escapeHtml(k.name) + ' · ' : ''; })()}${n} lead${n === 1 ? '' : 's'} inside${t.notes ? ' · ' + escapeHtml(t.notes) : ''}</div></div>
-      <div class="card-actions"><button class="small-btn" onclick="showTerritoryHomes('${t.id}')">🏠 ${t.homes != null ? t.homes : 'Homes'}</button><button class="icon-btn" onclick="zoomTerritory('${t.id}')" aria-label="Show on map">🔍</button><button class="icon-btn" onclick="openTerrForm(territories.find(x=>x.id==='${t.id}'))" aria-label="Edit">✏️</button></div></div>`;
+      <div class="card-actions"><button class="small-btn" onclick="showTerritoryHomes('${t.id}')">🏠 ${t.homes != null ? t.homes : 'Homes'}</button><button class="icon-btn" onclick="zoomTerritory('${t.id}')" aria-label="Show on map">🔍</button><button class="icon-btn" onclick="resizeTerritory('${t.id}')" aria-label="Resize on map">⤡</button><button class="icon-btn" onclick="openTerrForm(territories.find(x=>x.id==='${t.id}'))" aria-label="Edit">✏️</button></div></div>`;
   }).join('')).join('') + '<button class="small-btn" style="display:block; width:100%; margin-top:8px;" onclick="shareTerritories()">📤 Send territories to the crew</button>';
 }
 
@@ -5144,6 +5228,8 @@ function drawStormPath(D){
 }
 // Cameras: free, keyless state DOT camera layers that include a snapshot.
 const CAMERA_SOURCES = [
+  { name:'Kentucky (KYTC)', url:'https://services2.arcgis.com/CcI36Pduqd0OR4W9/arcgis/rest/services/trafficCamerasCur_Prd/FeatureServer/0',
+    map: a=>({ lat:+a.latitude, lng:+a.longitude, name: a.description || a.name || 'Camera', img: a.snapshot, video:'', page:'', age: a.updateTS ? Math.round((Date.now() - a.updateTS) / 60000) : null }) },
   { name:'Iowa DOT', url:'https://services.arcgis.com/8lRhdTsQyJpO52F1/ArcGIS/rest/services/Traffic_Cameras_View/FeatureServer/0',
     map: a=>({ lat:+a.latitude, lng:+a.longitude, name: a.Desc_ || a.ImageName || 'Camera', img: a.ImageURL, video: a.VideoURL || '', page:'' }) },
   { name:'Illinois / Travel Midwest', url:'https://services2.arcgis.com/aIrBD8yn1TDTEXoz/ArcGIS/rest/services/TrafficCamerasTM_Public/FeatureServer/0',
@@ -5158,19 +5244,51 @@ async function loadCameras(c, radius){
       .catch(()=> null)));
   if(all.every(x=> x === null)) return null;
   return all.flat().filter(x=> x && x.img && isFinite(x.lat) && isFinite(x.lng) && distMiles(c.lat, c.lng, x.lat, x.lng) <= radius)
-    .map(x=>({ ...x, dist: distMiles(c.lat, c.lng, x.lat, x.lng) })).sort((a, b)=> a.dist - b.dist);
+    .map(x=>({ ...x, img: String(x.img).replace(/^http:\/\//i, 'https://'), video: x.video ? String(x.video).replace(/^http:\/\//i, 'https://') : '', dist: distMiles(c.lat, c.lng, x.lat, x.lng) })).sort((a, b)=> a.dist - b.dist);
 }
 function camImg(x){ return x.img + (x.img.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000); } // skip stale browser copies
+// Camera servers often refuse pictures shown on another site (they check the referrer), which
+// showed as a black box with a broken-image mark. Sending no referrer fixes most; a camera
+// that still won't load is labeled offline instead of left black.
+const CAM_IMG_ATTRS = 'referrerpolicy="no-referrer" decoding="async" onerror="camImgFail(this)"';
+function camImgFail(img){ if(img.dataset.failed) return; img.dataset.failed = '1'; const d = document.createElement('div'); d.className = 'cam-off'; d.textContent = 'Camera offline or picture blocked'; img.replaceWith(d); }
+// Pictures on screen refresh every minute while the Affected tab is open
+setInterval(()=>{ if(document.hidden || !document.querySelector('#view-affected.active')) return;
+  document.querySelectorAll('#view-affected img.cam-live, .leaflet-popup img.cam-live').forEach(i=>{ i.src = i.src.replace(/([?&])t=\d+/, '$1t=' + Date.now()); }); }, 60000);
+// Live video (Iowa DOT HLS streams). iPhone/iPad play it natively; elsewhere hls.js loads on first use.
+let hlsLib = null;
+async function playCamVideo(url, title){
+  let ov = document.getElementById('camVideoOv');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'camVideoOv'; ov.className = 'cam-video-ov';
+    ov.innerHTML = '<div class="cam-video-head"><b id="camVideoTitle"></b><button type="button" class="small-btn" onclick="closeCamVideo()">Close</button></div><video id="camVideo" controls autoplay muted playsinline></video><div class="hint" id="camVideoMsg" style="padding:8px 12px;"></div>';
+    document.body.appendChild(ov); }
+  const v = document.getElementById('camVideo'), msg = document.getElementById('camVideoMsg');
+  document.getElementById('camVideoTitle').textContent = title || 'Live camera';
+  msg.innerHTML = 'Connecting to the live stream…'; ov.classList.add('show');
+  const fail = ()=>{ msg.innerHTML = `The live stream wouldn't play here. <a href="${escapeHtml(url)}" target="_blank" rel="noopener">Try opening it directly</a>, or use the still picture.`; };
+  v.onplaying = ()=>{ msg.textContent = 'Live from the state DOT camera.'; };
+  v.onerror = fail;
+  if(v.canPlayType('application/vnd.apple.mpegurl')){ v.src = url; v.play().catch(()=>{}); return; }
+  try{
+    if(!window.Hls){ await new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); }
+    if(!window.Hls || !Hls.isSupported()) return fail();
+    if(hlsLib) hlsLib.destroy();
+    hlsLib = new Hls(); hlsLib.on(Hls.Events.ERROR, (e, d)=>{ if(d.fatal) fail(); });
+    hlsLib.loadSource(url); hlsLib.attachMedia(v); v.play().catch(()=>{});
+  }catch(e){ fail(); }
+}
+function closeCamVideo(){ const ov = document.getElementById('camVideoOv'); if(!ov) return; const v = document.getElementById('camVideo'); try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){} if(hlsLib){ hlsLib.destroy(); hlsLib = null; } ov.classList.remove('show'); }
 function camPopup(x){
   return `<div class="popup-title">📷 ${escapeHtml(x.name)}</div>
-    <img src="${escapeHtml(camImg(x))}" alt="" style="width:260px; max-width:100%; border-radius:6px; display:block; margin:4px 0;" onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'Picture didn\u2019t load (camera may be offline).',style:'font-size:12px'}))">
+    ${x.video ? `<button type="button" class="small-btn go" style="width:100%; margin:4px 0;" onclick='playCamVideo(${JSON.stringify(x.video).replace(/'/g, "&#39;")}, ${JSON.stringify(x.name).replace(/'/g, "&#39;")})'>▶ Watch live video</button>` : ''}
+    <img class="cam-live" src="${escapeHtml(camImg(x))}" alt="" style="width:260px; max-width:100%; border-radius:6px; display:block; margin:4px 0;" ${CAM_IMG_ATTRS}>
     <small>${escapeHtml(x.src)}${x.age != null ? ` · picture ${x.age} min old${x.old ? ' (stale)' : ''}` : ''}</small>
-    <div style="margin-top:4px;">${x.video ? `<a href="${escapeHtml(x.video)}" target="_blank" rel="noopener">▶ Live video</a> · ` : ''}${x.page ? `<a href="${escapeHtml(x.page)}" target="_blank" rel="noopener">Camera page</a> · ` : ''}<a href="#" onclick="event.preventDefault(); const i=this.closest('.leaflet-popup-content').querySelector('img'); if(i) i.src=i.src.replace(/t=\d+/, 't='+Date.now());">↻ Newer picture</a></div>`;
+    <div style="margin-top:4px;">${x.page ? `<a href="${escapeHtml(x.page)}" target="_blank" rel="noopener">Camera page</a> · ` : ''}<a href="#" onclick="event.preventDefault(); const i=this.closest('.leaflet-popup-content').querySelector('img'); if(i) i.src=i.src.replace(/t=\d+/, 't='+Date.now());">↻ Newer picture</a></div>`;
 }
 function nearCamsHtml(lat, lng){
   const cams = (affData && affData.cams || []).map(x=>({ x, d: distMiles(lat, lng, x.lat, x.lng) })).filter(o=> o.d <= 8).sort((a, b)=> a.d - b.d).slice(0, 3);
   if(!cams.length) return `<div style="font-size:11.5px; margin-top:6px; color:#666;">No public cameras within 8 mi of here.</div>`;
-  return `<div style="margin-top:6px; font-weight:700; font-size:12px;">📷 Closest cameras</div>` + cams.map(o=>`<div style="margin-top:4px;"><img src="${escapeHtml(camImg(o.x))}" alt="" style="width:240px; max-width:100%; border-radius:5px; display:block;" loading="lazy"><small>${escapeHtml(o.x.name)} · ${o.d.toFixed(1)} mi</small></div>`).join('');
+  return `<div style="margin-top:6px; font-weight:700; font-size:12px;">📷 Closest cameras</div>` + cams.map(o=>`<div style="margin-top:4px;"><img class="cam-live" src="${escapeHtml(camImg(o.x))}" alt="" style="width:240px; max-width:100%; border-radius:5px; display:block;" loading="lazy" ${CAM_IMG_ATTRS}><small>${escapeHtml(o.x.name)} · ${o.d.toFixed(1)} mi</small></div>`).join('');
 }
 function drawCameras(D){
   const cams = D.cams || [];
@@ -5179,9 +5297,10 @@ function drawCameras(D){
   });
   const el = document.getElementById('camList'); if(!el) return;
   const a = currentArea(), st = a && a.stateCode;
-  const covered = /^(IA|IL)$/.test(st || '');
-  el.innerHTML = cams.length ? `<div class="cam-strip">${cams.slice(0, 12).map((x, i)=>`<button class="cam-tile" onclick="affCam(${i})"><img src="${escapeHtml(camImg(x))}" alt="" loading="lazy"><span>${escapeHtml(x.name)}<br><small>${x.dist.toFixed(1)} mi${x.age != null ? ' · ' + x.age + ' min old' : ''}</small></span></button>`).join('')}</div>`
-    : `<div class="cat-empty">${covered ? 'No public cameras found inside this search circle. Try 50 mi.' : `Live camera pictures in the app cover Iowa and Illinois for now. ${st && STATE_511[st] ? `<a href="${STATE_511[st]}" target="_blank" rel="noopener">Open the ${st} 511 camera map</a>.` : ''}`}</div>`;
+  const covered = /^(IA|IL|KY)$/.test(st || '');
+  el.innerHTML = cams.length ? `<div class="cam-strip">${cams.map((x, i)=>({ x, i })).filter(o=> !o.x.old).slice(0, 12).map(({ x, i })=>`<button class="cam-tile" onclick="affCam(${i})"><img class="cam-live" src="${escapeHtml(camImg(x))}" alt="" loading="lazy" ${CAM_IMG_ATTRS}><span>${x.video ? '<b class="cam-badge">▶ LIVE</b> ' : ''}${escapeHtml(x.name)}<br><small>${x.dist.toFixed(1)} mi${x.age != null ? ' · ' + x.age + ' min old' : ''}</small></span></button>`).join('')}</div>`
+    : `<div class="cat-empty">${covered ? 'No public cameras inside this search circle (Illinois cameras are mostly around Chicago). Try a bigger circle.' : 'Camera pictures in the app come from Iowa, Illinois and Kentucky, the states with a free feed.'}</div>`;
+  if(st && STATE_511[st]) el.insertAdjacentHTML('beforeend', `<p class="hint" style="margin:6px 0 0;"><a href="${STATE_511[st]}" target="_blank" rel="noopener">Open the ${st} state camera and road map</a> for more cameras.</p>`);
 }
 function affCam(i){
   const x = affData && affData.cams && affData.cams[i]; if(!x || !affMap) return;
@@ -5305,7 +5424,7 @@ function withTimeout(promise, ms){ return Promise.race([promise, new Promise((_,
 // Overpass (open map search) is free but its main server is often busy,
 // especially on phone carriers where many people share one address. Try the
 // public mirrors in turn before giving up.
-const APP_BUILD = '5.2';
+const APP_BUILD = '5.3';
 const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -5665,8 +5784,13 @@ async function ensureParcelSource(county, state, lat, lng){
   const have = parcelSourceFor(county, state);
   if(have) return have;
   if(!navigator.onLine || !county) return null;
-  const queries = [`"${county} County" ${state} parcels`, `${county} County parcels`, `${county} ${state} tax parcels`];
+  const queries = [`"${county} County" ${state} parcels`, `${county} County parcels`, `${county} ${state} tax parcels`, `${county} County ${state} parcel`, `${county} County property owners`];
   const tried = new Set();
+  let fallback = null;
+  const keepSource = async found=>{
+    const key = county.toLowerCase().trim() + '|' + state.toLowerCase().trim();
+    customCounties[key] = found; await saveCustomCounties(); renderParcelSources(); return found;
+  };
   for(const q of queries){
     let res;
     try{ res = await fetchJSON(`https://www.arcgis.com/sharing/rest/search?f=json&num=25&sortField=numviews&sortOrder=desc&q=${encodeURIComponent(q + ' (type:"Feature Service" OR type:"Map Service")')}`, {}, 12000); }catch(e){ continue; }
@@ -5688,15 +5812,13 @@ async function ensureParcelSource(county, state, lat, lng){
         const f = (test.features || [])[0];
         if(!f) continue;
         const hasOwner = !!matchField(f.attributes, 'owner');
-        const key = county.toLowerCase().trim() + '|' + state.toLowerCase().trim();
-        customCounties[key] = { url: layerUrl, note: 'Found automatically: ' + c.title + (hasOwner ? '' : ' (no owner names in this layer)'), auto:true };
-        await saveCustomCounties();
-        renderParcelSources();
-        return customCounties[key];
+        const found = { url: layerUrl, note: 'Found automatically: ' + c.title + (hasOwner ? '' : ' (no owner names in this layer)'), auto:true };
+        if(!hasOwner){ if(!fallback) fallback = found; continue; } // keep looking for one with owner names
+        return await keepSource(found);
       }catch(e){ /* next candidate */ }
     }
   }
-  return null;
+  return fallback ? await keepSource(fallback) : null;
 }
 
 // ---------- property records: downloading for no-signal use ----------
@@ -5739,7 +5861,7 @@ async function downloadParcels(area, radiusMi, quiet){
       let minx=Infinity,miny=Infinity,maxx=-Infinity,maxy=-Infinity;
       rings.forEach(r=>r.forEach(([x,y])=>{ if(x<minx)minx=x; if(y<miny)miny=y; if(x>maxx)maxx=x; if(y>maxy)maxy=y; }));
       const val = k=>{ const m = matchField(a, k); return m ? m.value : ''; };
-      out.push({ o: val('owner'), p: val('parcel'), a: val('address'), m: val('mail'), ac: val('acres'), v: val('value'), b:[minx,miny,maxx,maxy], g: rings });
+      out.push({ o: val('owner'), p: val('parcel'), a: val('address'), m: val('mail'), ac: val('acres'), v: val('value'), l: val('link'), b:[minx,miny,maxx,maxy], g: rings });
     });
   }
   await setJSON('parcels:' + area.id, out);
@@ -5765,10 +5887,11 @@ async function lookupParcelOffline(lat, lng){
     const meta = await getJSON('parcelsMeta:' + a.id, null);
     if(!meta) continue;
     if(!parcelCache[a.id]) parcelCache[a.id] = await getJSON('parcels:' + a.id, []);
-    const hit = parcelCache[a.id].find(f=> lng >= f.b[0] && lng <= f.b[2] && lat >= f.b[1] && lat <= f.b[3] && pointInRings(lng, lat, f.g));
+    const hits = parcelCache[a.id].filter(f=> lng >= f.b[0] && lng <= f.b[2] && lat >= f.b[1] && lat <= f.b[3] && pointInRings(lng, lat, f.g));
+    const hit = hits.sort((x, y)=> (!!y.o - !!x.o) || (x.b[2] - x.b[0]) * (x.b[3] - x.b[1]) - (y.b[2] - y.b[0]) * (y.b[3] - y.b[1]))[0];
     if(hit){
       const fv = v=> (v === '' || v == null) ? null : { value: v };
-      return { status:'ok', offline:true, time: meta.time, rings: hit.g, owner: fv(hit.o), parcel: fv(hit.p), address: fv(hit.a), mail: fv(hit.m), acres: fv(hit.ac), value: fv(hit.v), county: meta.county, state: meta.state };
+      return { status:'ok', offline:true, time: meta.time, rings: hit.g, owner: fv(hit.o), parcel: fv(hit.p), address: fv(hit.a), mail: fv(hit.m), acres: fv(hit.ac), value: fv(hit.v), link: fv(hit.l), county: meta.county, state: meta.state };
     }
   }
   return null;
@@ -5832,21 +5955,29 @@ async function ownerLookupCore(lat, lng){
   const street = navigator.onLine ? await addressAt(lat, lng) : '';
   return { lat, lng, county, state, fullAddr, street, p: p || { status: navigator.onLine ? 'no_source' : 'offline_none' } };
 }
+// Tax rolls are usually ALL CAPS; show them in normal case so they read easily.
+function niceCase(v){
+  const t = String(v == null ? '' : v).trim();
+  if(!t || /[a-z]/.test(t)) return t;
+  return t.toLowerCase().replace(/\b([a-z])([a-z']*)/g, (m, a, b)=> a.toUpperCase() + b)
+    .replace(/\b(Llc|Lp|Llp|Ii|Iii|Iv|Po|Rr|Il|Ia|Wi|Ky|Tn|Nw|Sw|Usa)\b/g, w=> w.toUpperCase())
+    .replace(/\bMc([a-z])/g, (m, c)=> 'Mc' + c.toUpperCase());
+}
 function parcelRows(p){
   if(!p || p.status !== 'ok') return [];
   const rows = [];
-  if(p.owner)   rows.push(['Owner', p.owner.value]);
-  if(p.mail)    rows.push(['Mailing', p.mail.value]);
+  if(p.owner)   rows.push(['Owner', niceCase(p.owner.value)]);
+  if(p.mail)    rows.push(['Mailing', niceCase(p.mail.value)]);
   if(p.parcel)  rows.push(['Parcel', p.parcel.value]);
-  if(p.address) rows.push(['Address', p.address.value]);
+  if(p.address) rows.push(['Address', niceCase(p.address.value)]);
   if(p.acres)   rows.push(['Acres', typeof p.acres.value === 'number' ? p.acres.value.toFixed(2) : p.acres.value]);
-  if(p.value)   rows.push(['Assessed', p.value.value]);
+  if(p.value)   rows.push(['Assessed', typeof p.value.value === 'number' ? '$' + Math.round(p.value.value).toLocaleString() : p.value.value]);
   return rows;
 }
 function parcelProblem(r){
   const st = r.p ? r.p.status : '';
   if(st === 'offline_none') return 'No signal, and no property records are saved for this spot. Download records for the area while you have signal.';
-  if(st === 'no_source') return `Couldn't find ${r.county ? r.county + ' County' : 'this county'}'s property map automatically. Use the county GIS link, or add the county's layer under Parcel Sources on the Map tab.`;
+  if(st === 'no_source') return `${r.county ? r.county + ' County' : 'This county'} doesn't publish owner names in a free map the app can read. Tap Find tax record: it searches the county's own site for this address, where the owner is on the tax bill.`;
   if(st === 'no_parcel') return 'No parcel at that exact point. Try the middle of the house or lot.';
   return 'The county server did not answer' + (r.p && r.p.message ? ': ' + r.p.message : '') + '. Try again in a minute.';
 }
@@ -5889,10 +6020,14 @@ async function runOwnerLookup(lat, lng, acc){
 function renderOwnerResult(r){
   const el = document.getElementById('ownerResult');
   const rows = parcelRows(r.p);
-  const owner = r.p && r.p.owner ? r.p.owner.value : '';
+  const owner = r.p && r.p.owner ? niceCase(r.p.owner.value) : '';
   const place = [r.county ? r.county + ' County' : '', r.state].filter(Boolean).join(', ');
   dropMiniMap('ownerMiniMap');
   const ownerSearch = owner ? `https://www.google.com/search?q=${encodeURIComponent('"' + owner + '" ' + (r.county || '') + ' ' + (r.state || '') + ' phone')}` : '';
+  const pin = r.p && r.p.parcel ? String(r.p.parcel.value) : '';
+  const recLink = r.p && r.p.link ? String(r.p.link.value) : '';
+  const recSearch = `https://www.google.com/search?q=${encodeURIComponent((r.county ? r.county + ' County ' : '') + (r.state || '') + (pin ? ' parcel ' + pin : r.street ? ' "' + r.street.split(',')[0] + '"' : '') + ' property tax record owner')}`;
+  const noOwnerHelp = rows.length && !owner ? `<p class="card-sub wrap" style="margin:0 0 10px;">${escapeHtml(r.county ? r.county + ' County' : 'This county')}'s free map doesn't list the owner for this lot. ${recLink ? 'Tap <b>County tax record</b> to see the name on the tax bill.' : pin ? 'Tap <b>Find tax record</b> and search parcel ' + escapeHtml(pin) + ' on the county site.' : 'Tap <b>Assessor</b> to search the county site.'}</p>` : '';
   el.innerHTML = `
     <div class="owner-card">
       <p class="eyebrow" style="margin:0 0 4px;">${escapeHtml(place || 'Property')}</p>
@@ -5900,9 +6035,13 @@ function renderOwnerResult(r){
       <div class="mini-map" id="ownerMiniMap"></div>
       <p class="mini-cap">${r.street ? 'Map address: ' + escapeHtml(r.street) + ' · ' : ''}Blue dot is the spot checked${r.acc ? ` (GPS within ${Math.round(r.acc * 3.28).toLocaleString()} ft${r.acc > 60 ? ', weak fix' : ''})` : ''}${ringsNear(r.p && r.p.rings, r.lat, r.lng) ? ', orange line is the lot' : ''}. <b>Wrong house? Tap the right one on this map.</b> <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${r.lat},${r.lng}" target="_blank" rel="noopener">Street View</a></p>
       ${rows.length ? `<dl class="kv">${rows.filter(([k])=>k!=='Owner').map(([k,v])=>`<dt>${k}</dt><dd>${escapeHtml(String(v))}</dd>`).join('')}</dl>` : `<p class="card-sub wrap" style="margin:0 0 10px;">${escapeHtml(parcelProblem(r))}</p>`}
+      ${noOwnerHelp}
       ${r.p && r.p.ownerSrc ? `<p class="mini-cap">Owner from ${escapeHtml(r.p.ownerSrc)}. The tax bill name is usually the owner, but double-check before signing anything.</p>` : ''}
       <div class="btn-row">
         ${rows.length ? `<button class="small-btn go" onclick="saveLastOwner()">Save to Log</button><button class="small-btn" onclick="leadFromLastOwner()">Make a Lead</button><button class="small-btn" onclick="jobFromLastOwner()">Make a Job</button>` : ''}
+        ${recLink ? `<a class="small-btn${owner ? '' : ' go'}" href="${escapeHtml(recLink)}" target="_blank" rel="noopener">County tax record</a>` : !owner ? `<a class="small-btn go" href="${recSearch}" target="_blank" rel="noopener">Find tax record</a>` : ''}
+        ${!owner && !pin && r.street ? `<button class="small-btn" onclick="copyText(${escapeHtml(JSON.stringify(r.street))}, 'Address copied.')">Copy address</button>` : ''}
+        ${pin ? `<button class="small-btn" onclick="copyText(${escapeHtml(JSON.stringify(pin))}, 'Parcel number copied.')">Copy parcel #</button>` : ''}
         ${ownerSearch ? `<a class="small-btn" href="${ownerSearch}" target="_blank" rel="noopener">Search Owner's Phone</a>` : ''}
         <a class="small-btn" href="${gisSearchUrl(r.county, r.state)}" target="_blank" rel="noopener">County GIS</a>
         <a class="small-btn" href="${assessorSearchUrl(r.county, r.state)}" target="_blank" rel="noopener">Assessor</a>
@@ -6034,12 +6173,16 @@ function callListHtml(a){
   const nearest = g => offices.filter(o=>o.group===g).slice(0, 3);
   let html = townSectionHtml(a);
   const town = bareTown(a.town).toLowerCase();
+  // what the hand-checked town list already covers, so it isn't repeated below as a "look it up" row
+  const packC = (a.townPack && a.townPack.contacts) || [];
+  const packHas = re=> packC.some(c=> c.phone && re.test(c.group + ' ' + c.name));
   const saved = savedContactsFor(a).filter(c=> bareTown(c.city).toLowerCase() !== town);
   if(saved.length) html += `<div class="call-group"><h3>Your Saved Contacts Nearby</h3>${saved.map(c=>contactRow(c, { noDelete:true, edit:true })).join('')}</div>`;
 
   let ut = (a.utility || []).map(u=> (u.outage || u.phone)
     ? phoneRow(u.name, (u.outage ? 'Outages & downed lines: ' + u.outage : 'Electric utility for this spot (office number; outage line may differ)') + (u.phone && u.phone !== u.outage ? ' · Office: ' + u.phone : ''), u.outage || u.phone, '⚡', u.web)
     : searchRow(u.name, 'Electric utility for this spot. No phone in the free data. Tap to find the outage number.', `${u.name} power outage phone number`, '⚡')).join('');
+  if(!ut && packHas(/^utility/)) ut = '<div class="hint" style="margin:0 0 6px;">Power companies are in the checked list above.</div>';
   if(!ut) ut = searchRow('Electric utility', 'Not identified yet. Search who serves ' + (a.town || 'this town') + '.', `electric utility serving ${a.town} ${st} outage phone`, '⚡');
   html += `<div class="call-group"><h3>Utilities &amp; Digging</h3>${ut}
     ${phoneRow('Call 811 before stump grinding', 'Free utility locate, any state. Call 2–3 business days ahead.', '811', '🚩')}
@@ -6058,7 +6201,7 @@ function callListHtml(a){
   const roads = nearest('roads');
   html += `<div class="call-group"><h3>Roads, Right-of-Way &amp; Permits</h3>
     ${roads.map(o=>phoneRow(o.name, (o.address || '') + ' · ' + o.dist.toFixed(1) + ' mi', o.phone, '🚧', o.web)).join('')}
-    ${roads.some(o=>o.phone) ? '' : searchRow(co + ' Highway Department', 'Trees on county roads, road closures. Not in the free map data.', `${co} ${st} highway department phone`, '')}
+    ${roads.some(o=>o.phone) || packHas(/county highway/i) ? '' : searchRow(co + ' Highway Department', 'Trees on county roads, road closures. Not in the free map data.', `${co} ${st} highway department phone`, '')}
     ${a.township ? searchRow(a.township + ' Road Commissioner', 'Township roads and ditches', `${a.township} ${co} ${st} road commissioner`, '') : searchRow('Township Road Commissioner', 'Township roads and ditches (common in IL and the Midwest)', `${a.town} ${st} township road commissioner`, '')}
     ${searchRow((a.town || 'City') + ' tree / building permit', 'Whether a permit is needed for removals', `${a.town} ${st} tree removal permit storm`, '')}
     ${phoneRow('511 road conditions', 'Closures and conditions, most states', '511', '🛣️')}</div>`;
@@ -6068,8 +6211,8 @@ function callListHtml(a){
     ${local.map(o=>{ const G = OFFICE_GROUPS.find(g=>g.key===o.group); const sub = (o.address || G.label) + ' · ' + o.dist.toFixed(1) + ' mi';
       return o.phone ? phoneRow(o.name, sub, o.phone, G.icon, o.web) : searchRow(o.name, sub + ' · no number in the free map data. Tap to look it up.', `${o.name} ${a.town || ''} ${st} phone`, G.icon); }).join('')}
     ${nearest('ema').length ? '' : searchRow(co + ' Emergency Management (EMA)', 'Storm debris rules, staging areas, credentials', `${co} ${st} emergency management agency phone`, '')}
-    ${nearest('sheriff').length ? '' : searchRow(co + ' Sheriff non-emergency', 'Road blocked, traffic control', `${co} ${st} sheriff non emergency number`, '')}
-    ${nearest('fire').length ? '' : searchRow(bareTown(a.town || '') + ' Fire Department non-emergency', 'Not in the free map data. Tap to look it up.', `${bareTown(a.town || '')} ${st} fire department non emergency phone`, '🚒')}</div>`;
+    ${nearest('sheriff').length || packHas(/sheriff/i) ? '' : searchRow(co + ' Sheriff non-emergency', 'Road blocked, traffic control', `${co} ${st} sheriff non emergency number`, '')}
+    ${nearest('fire').length || packHas(/^fire/) ? '' : searchRow(bareTown(a.town || '') + ' Fire Department non-emergency', 'Not in the free map data. Tap to look it up.', `${bareTown(a.town || '')} ${st} fire department non emergency phone`, '🚒')}</div>`;
   // Other options close by, kept apart and labeled so they're never mistaken for this town's own.
   const near = allOffices.filter(o=> !officeInArea(o, a) && ['hall','police','fire','sheriff','ema'].includes(o.group) && o.dist <= 15).slice(0, 6);
   if(near.length) html += `<div class="call-group nearby-group"><h3>Nearby, outside ${escapeHtml(bareTown(a.town || 'this town'))}</h3>
@@ -6204,11 +6347,13 @@ function renderContacts(){
     OFFICE_GROUPS.filter(g=>offices.some(o=>o.group===g.key)).map(g=>`<button class="live-cat${officeFilter===g.key?' active':''}" data-k="${g.key}"><span class="lc-icon">${g.icon}</span>${g.label}</button>`).join('');
   cats.querySelectorAll('.live-cat').forEach(b=> b.onclick = ()=>{ officeFilter = b.dataset.k; renderContacts(); });
   const shown = offices.filter(o=> officeFilter === 'all' || o.group === officeFilter).map(o=>({ o, inA: officeInArea(o, a) })).sort((x,y)=> (y.inA - x.inA) || (x.o.dist - y.o.dist)).map(x=>{ x.o._outside = !x.inA; return x.o; }).slice(0, 60);
-  document.getElementById('officeResults').innerHTML = shown.length ? shown.map(o=>{
+  const firstOut = shown.findIndex(o=> o._outside);
+  document.getElementById('officeResults').innerHTML = shown.length ? shown.map((o, idx)=>{
     const g = OFFICE_GROUPS.find(x=>x.key===o.group);
+    const divider = idx === firstOut ? `<div class="call-group"><h3>Nearby, outside ${escapeHtml(bareTown(a.town || 'this area'))}</h3></div>` : '';
     const isSaved = officials.some(c=>c.name===o.name);
     const tel = o.phone ? 'tel:' + o.phone.replace(/[^0-9+]/g,'') : '';
-    return `<div class="card">
+    return divider + `<div class="card">
       <div class="dist-badge">${o.dist.toFixed(1)}<small>MI</small></div>
       <div class="card-body">
         <div class="card-name">${escapeHtml(o.name)}</div>
