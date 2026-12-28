@@ -285,6 +285,14 @@
   .cam-tile span{ display:block; padding:6px 8px; font-size:12px; font-weight:600; line-height:1.25; }
   .cam-tile small{ font-weight:400; color:var(--text-dim); }
   .map-wait{ height:100%; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:var(--text-dim); font-size:14px; }
+  .city-view-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0 0 8px; }
+  .city-view-bar span{ font-size:12.5px; color:var(--text-dim); margin-right:4px; }
+  .city-view-bar button{ border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:999px; padding:6px 11px; font-size:13px; font-weight:600; }
+  .city-view-bar button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .city-legend{ display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 2px; font-size:12.5px; color:var(--text); }
+  .city-legend span{ display:flex; align-items:center; gap:5px; } .city-legend i{ width:16px; height:12px; border-radius:3px; display:inline-block; border:1px solid rgba(0,0,0,.15); }
+  .hv-lbl{ position:absolute; transform:translate(-50%,-50%); background:rgba(255,255,255,.85); color:#14532d; font:600 11px/1.2 Inter,system-ui,sans-serif; padding:1px 5px; border-radius:4px; white-space:nowrap; }
+  .hv-lbl.hi{ background:#14532d; color:#fff; }
   .box-h{ width:30px; height:30px; border-radius:50%; background:#fff; border:3px solid #15803d; box-shadow:0 1px 4px rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; font-size:15px; color:#15803d; touch-action:none; }
   .box-h.corner{ width:26px; height:26px; margin:2px; }
   .leaflet-container.drawing{ cursor:crosshair; }
@@ -324,6 +332,15 @@
   .shop-sub{ font-size:12.5px; color:var(--text-dim); margin-top:2px; }
   .shop-btns{ display:flex; gap:6px; margin-top:9px; }
   .shop-btns > *{ flex:1; text-align:center; text-decoration:none; padding:9px 6px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-size:13.5px; font-weight:600; }
+  .shop-range{ display:flex; align-items:center; gap:4px; margin:0 0 8px; flex-wrap:wrap; }
+  .shop-range span{ font-size:12.5px; color:var(--text-dim); margin-right:4px; }
+  .shop-range button{ border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:999px; padding:6px 11px; font-size:13px; font-weight:600; }
+  .shop-range button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .hotel-mark{ border:1px dashed var(--line); background:none; color:var(--text-dim); border-radius:6px; padding:4px 8px; font-size:12px; margin-top:3px; }
+  .hotel-mark.full{ border-style:solid; color:var(--danger); border-color:var(--danger); font-weight:700; }
+  .hotel-mark.rooms{ border-style:solid; color:var(--ok); border-color:var(--ok); font-weight:700; }
+  .shop-btns .find{ color:var(--accent); }
+  .open-now{ color:var(--ok); font-weight:700; } .closed-now{ color:var(--danger); font-weight:700; }
   .shop-btns .call{ background:var(--ok); border-color:var(--ok); color:#fff; }
   .shop-btns .star{ flex:0 0 44px; color:var(--gold-text); }
   .shop-more{ display:block; width:100%; background:none; border:none; color:var(--accent); font-weight:600; padding:6px; font-size:13.5px; }
@@ -788,7 +805,7 @@
       <div class="card-sub" style="white-space:normal;" id="installText">iPhone: tap Share, then "Add to Home Screen". Android: tap the ⋮ menu, then "Install app". Once installed it opens with no signal.</div>
       <button class="add-btn" id="installBtn" hidden>Install App</button>
     </div>
-    <div class="hint" id="appVersion" style="text-align:center; margin:14px 0 0;">Storm Ops version 5.3</div>
+    <div class="hint" id="appVersion" style="text-align:center; margin:14px 0 0;">Storm Ops version 5.4</div>
   </div>
 
   <!-- CONTACTS VIEW -->
@@ -872,6 +889,7 @@
       <button class="small-btn" id="locateBtnMaint">↻ Refresh</button>
     </div>
     <div class="status-line" id="statusMaint"></div>
+    <div class="shop-range" id="shopRange" role="group" aria-label="How far to look"></div>
     <div class="shop-chips" id="shopChips"></div>
     <div id="maintResults"></div>
 
@@ -1027,7 +1045,9 @@
       <button class="small-btn go" id="zoneFinishBtn" type="button" hidden>Finish Zone</button>
       <button class="small-btn" id="zoneCancelBtn" type="button" hidden>Cancel</button>
     </div>
+    <div class="city-view-bar" id="cityViewBar"></div>
     <div id="leafletMap"></div>
+    <div id="cityLegend"></div>
     <details class="map-layers" id="mapLayers">
       <summary>🗂️ Map layers &amp; storm dates</summary>
     <div class="field-row" style="display:flex; gap:8px;">
@@ -1936,9 +1956,10 @@ const OSM_TO_VENDOR = {
 // Shops tab: what crews need most first, a chip row to jump to one kind,
 // and the 3 closest of each with big Call / Go buttons.
 const SHOP_LAYOUT = [
-  { group:'Need it now', cats:[['Gas Stations','⛽','Fuel'], ['Food','🍔','Food'], ['Hotels','🛏️','Hotels'], ['Hospital / Medical','🏥','Medical']] },
-  { group:'Trucks & equipment', cats:[['Diesel Mechanics','🔧','Repair'], ['Tire Service (Truck/HD)','🛞','Tires'], ['Auto Parts Stores','🔩','Parts'], ['Hydraulic Hose & Fittings','🔗','Hydraulic'], ['Welding & Fabrication','🔥','Welding'], ['Equipment Rental','🏗️','Rental'], ['Hardware & Farm Supply','🧰','Hardware'], ['Semi Towing & Recovery','🚛','Towing'], ['Ford HD/Semi Truck Service','🚚','Ford HD'], ['Chevy HD Truck Dealerships','🚚','Chevy HD']] },
+  { group:'Fuel & work supplies', cats:[['Gas Stations','⛽','Fuel'], ['Hardware & Farm Supply','🧰','Hardware'], ['Tire Service (Truck/HD)','🛞','Tires'], ['Hospital / Medical','🏥','Medical']] },
+  { group:'Trucks & equipment', cats:[['Diesel Mechanics','🔧','Repair'], ['Auto Parts Stores','🔩','Parts'], ['Hydraulic Hose & Fittings','🔗','Hydraulic'], ['Welding & Fabrication','🔥','Welding'], ['Equipment Rental','🏗️','Rental'], ['Semi Towing & Recovery','🚛','Towing'], ['Ford HD/Semi Truck Service','🚚','Ford HD'], ['Chevy HD Truck Dealerships','🚚','Chevy HD']] },
   { group:'Dealers', cats:[['Vermeer Dealers','🌲','Vermeer'], ['John Deere Dealers','🚜','Deere'], ['Stihl Dealers','🪚','Stihl'], ['Altec Dealers','🏗️','Altec'], ['Palfinger Dealers','🏗️','Palfinger'], ['Manitou Dealers','🏗️','Manitou']] },
+  { group:'Food & lodging', cats:[['Hotels','🛏️','Hotels'], ['Food','🍔','Food']] },
   { group:'Wood & debris', cats:[['Debris Disposal & Mulch Yards','🪵','Debris'], ['Sawmill / Log Buyer','🪓','Sawmill']] }
 ];
 let shopFilter = 'all';
@@ -1948,20 +1969,36 @@ function shopRows(cat){
   trusted.sort((a,b)=>(a.dist==null?1e9:a.dist)-(b.dist==null?1e9:b.dist));
   const keys = OSM_TO_VENDOR[cat] || [];
   const names = new Set(trusted.map(t=>t.name.toLowerCase()));
-  const found = (liveResults||[]).filter(r=>keys.includes(r.catKey) && !names.has(r.name.toLowerCase())).sort((a,b)=>a.dist-b.dist).slice(0, 6);
-  return trusted.concat(found);
+  const lim = +shopRange || 0;
+  let found = (liveResults||[]).filter(r=>keys.includes(r.catKey) && !names.has(r.name.toLowerCase()) && (!lim || r.dist <= lim)).sort((a,b)=>a.dist-b.dist);
+  found = found.slice(0, lim ? 40 : cat === 'Hotels' ? 12 : 6);
+  if(cat === 'Hotels') found.sort((a, b)=> ((hotelMark(a) || {}).s === 'full') - ((hotelMark(b) || {}).s === 'full') || a.dist - b.dist); // full ones drop to the bottom
+  return trusted.filter(t=> !lim || t.dist == null || t.dist <= lim).concat(found);
 }
 function shopCard(r){
   const go = r.lat!=null ? `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.address || r.name)}`;
   const tel = r.phone ? `tel:${r.phone.replace(/[^0-9+]/g,'')}` : '';
-  const sub = [r.address, r.hours, r.phone].filter(Boolean).map(escapeHtml).join(' · ') || 'No address listed';
+  const hn = hoursNow(r.hours);
+  const hoursLine = hn ? `<span class="${hn.open ? 'open-now' : 'closed-now'}">${hn.open ? 'Open now' : 'Closed now'}</span> · ${escapeHtml(hn.today)}` : r.hours ? 'Hours: ' + escapeHtml(r.hours.replace(/;\s*/g, '; ')) : '';
+  const web = r.web ? (/^https?:\/\//i.test(r.web) ? r.web : 'https://' + r.web) : '';
+  const missing = [!r.phone && 'phone', !r.hours && 'hours'].filter(Boolean);
+  const lines = [
+    r.kind ? `<div class="shop-sub">${escapeHtml(r.kind)}</div>` : '',
+    `<div class="shop-sub">📍 ${r.address ? escapeHtml(r.address) + (r.addrNear ? ' <small>(nearest street)</small>' : '') : r.addrTried ? 'No street address in the free data' : 'Looking up address…'}</div>`,
+    r.phone ? `<div class="shop-sub">📞 ${escapeHtml(r.phone)}</div>` : '',
+    hoursLine ? `<div class="shop-sub">🕒 ${hoursLine}</div>` : '',
+    r.checkin ? `<div class="shop-sub">Check-in ${escapeHtml(r.checkin)}</div>` : '',
+    r.catKey === 'hotel' ? (()=>{ const m = hotelMark(r); return `<div class="shop-sub"><button class="hotel-mark ${m ? m.s : ''}" onclick="cycleHotelMark('${hotelKey(r)}')">${m ? (m.s === 'full' ? '🚫 Full' : '✅ Has rooms') + ' · ' + timeAgo(m.t) : 'Called? Mark Full or Has rooms'}</button></div>`; })() : '',
+    r.notes ? `<div class="shop-sub">${escapeHtml(r.notes)}</div>` : ''
+  ].join('');
   return `<div class="shop-card${r.trusted ? ' trusted' : ''}">
     <div class="shop-top"><div class="shop-name">${r.trusted ? '★ ' : ''}${escapeHtml(r.name)}</div><div class="shop-dist">${r.dist!=null ? r.dist.toFixed(1) + ' mi' : ''}</div></div>
-    <div class="shop-sub">${sub}</div>
-    ${r.notes ? `<div class="shop-sub">${escapeHtml(r.notes)}</div>` : ''}
+    ${lines}
     <div class="shop-btns">
       ${tel ? `<a class="call" href="${tel}">📞 Call</a>` : ''}
+      ${missing.length && !r.trusted ? `<a class="find" href="${phoneHoursSearch(r)}" target="_blank" rel="noopener">🔎 ${tel ? 'Hours' : 'Phone & hours'}</a>` : ''}
       <a href="${go}" target="_blank" rel="noopener">📍 Go</a>
+      ${web ? `<a href="${escapeHtml(web)}" target="_blank" rel="noopener">🌐 Site</a>` : ''}
       ${r.trusted ? `<button onclick="openGallery('vendors','${r.id}','${escapeHtml(r.name).replace(/'/g,"&#39;")}')">📷${r.photoIds && r.photoIds.length ? ' ' + r.photoIds.length : ''}</button>` : `<button class="star" title="Save as trusted" onclick="${r.starJs || `saveFoundShop('${r.catKey}',${r.lat},${r.lng})`}">★</button>`}
     </div></div>`;
 }
@@ -1970,6 +2007,8 @@ function renderMaintenance(){
   const a = currentArea();
   const town = document.getElementById('shopTown'); if(town) town.textContent = a ? bareTown(a.town) + (a.stateCode ? ', ' + a.stateCode : '') : 'your area';
   const chips = document.getElementById('shopChips');
+  const rg = document.getElementById('shopRange');
+  if(rg) rg.innerHTML = '<span>How far:</span>' + SHOP_RANGES.map(([v, l])=> `<button class="${shopRange === v ? 'on' : ''}" onclick="setShopRange('${v}')">${l}</button>`).join('');
   const rows = {}; let total = 0;
   SHOP_LAYOUT.forEach(g=> g.cats.forEach(([cat])=>{ rows[cat] = shopRows(cat); total += rows[cat].length; }));
   if(shopState === 'loading' && shopStarted && Date.now() - shopStarted > 100000){ shopState = 'failed'; shopFailWhy = shopFailWhy || 'took too long'; }
@@ -1989,7 +2028,8 @@ function renderMaintenance(){
     const cats = g.cats.filter(([cat])=> rows[cat].length && (shopFilter === 'all' || shopFilter === cat));
     if(!cats.length) return '';
     return `${shopFilter === 'all' ? `<div class="shop-group">${g.group}</div>` : ''}` + cats.map(([cat, ic])=>{
-      const list = rows[cat], show = shopFilter === 'all' ? 3 : 6;
+      const list = rows[cat], show = shopFilter === 'all' ? (+shopRange ? 4 : 3) : (+shopRange ? 15 : 6);
+      fillShopAddresses(list.filter(r=> !r.trusted).slice(0, show));
       return `<div class="category"><div class="shop-cat"><span class="ic">${ic}</span>${escapeHtml(cat)}</div>
         ${list.slice(0, show).map(shopCard).join('')}
         ${list.length > show ? `<div hidden>${list.slice(show).map(shopCard).join('')}</div><button class="shop-more" onclick="this.previousElementSibling.hidden=false; this.remove();">Show ${list.length - show} more</button>` : ''}
@@ -2471,15 +2511,129 @@ async function queryOverpassFor(cats, radiusMeters, ms = 25000){
     return {
       name: t.name || LIVE_CATEGORIES.find(c=>c.key===catKey).label,
       catKey,
-      address: [t['addr:housenumber'], t['addr:street'], t['addr:city']].filter(Boolean).join(' '),
-      phone: t.phone || t['contact:phone'] || '',
+      ...placeDetails(t),
       lat, lng,
       dist: distMiles(userLoc.lat, userLoc.lng, lat, lng)
     };
   }).filter(Boolean);
 }
 
+// Everything the free map knows about a place, for one shared card.
+function placeDetails(t){
+  const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+  const city = t['addr:city'] || '';
+  const kind = t.tourism === 'motel' ? 'Motel' : t.tourism === 'hotel' ? 'Hotel' : t.amenity === 'fast_food' ? 'Fast food' : t.amenity === 'restaurant' ? 'Restaurant'
+    : t.amenity === 'fuel' ? 'Gas station' : t.amenity === 'hospital' ? 'Hospital' : t.amenity === 'clinic' ? 'Clinic' : '';
+  const extras = [];
+  if(t.cuisine) extras.push(t.cuisine.split(';').slice(0, 2).map(c=> c.replace(/_/g, ' ')).join(', '));
+  if(t.amenity === 'fuel' && (t['fuel:diesel'] === 'yes' || t['fuel:HGV_diesel'] === 'yes')) extras.push('diesel');
+  if(t['hgv'] === 'yes' || t['fuel:HGV_diesel'] === 'yes') extras.push('trucks OK');
+  if(t.stars) extras.push(t.stars + '★');
+  if(t.emergency === 'yes' && t.amenity === 'hospital') extras.push('ER');
+  return {
+    name: t.name || t.brand || '',
+    address: [street, city].filter(Boolean).join(', '),
+    phone: t.phone || t['contact:phone'] || t['phone:mobile'] || '',
+    hours: t.opening_hours || '',
+    web: t.website || t['contact:website'] || t.url || '',
+    kind: [kind, ...extras].filter(Boolean).join(' · '),
+    checkin: t.checkin || t['check_in'] || ''
+  };
+}
+// "Mo-Fr 07:00-17:00; Sa 08:00-12:00" -> today's hours and whether it's open now.
+// Returns null for formats it doesn't understand (the raw text is shown instead).
+function hoursNow(oh, now = new Date()){
+  if(!oh) return null;
+  const s = oh.trim();
+  if(/^24\/7$/.test(s)) return { open:true, today:'Open 24 hours' };
+  const D = ['Su','Mo','Tu','We','Th','Fr','Sa'], today = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
+  let todays = null;
+  for(const rule of s.split(/\s*;\s*/)){
+    if(!rule) continue;
+    const m = rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*[-,]\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))*)?\s*(.*)$/);
+    if(!m) return null;
+    const dayPart = m[1], timePart = (m[2] || '').trim();
+    let applies = !dayPart;
+    if(dayPart) for(const seg of dayPart.split(/\s*,\s*/)){
+      const [a, b] = seg.split(/\s*-\s*/); const ia = D.indexOf(a), ib = b ? D.indexOf(b) : ia;
+      if(ia < 0 || ib < 0) return null;
+      for(let i = ia; ; i = (i + 1) % 7){ if(i === today) applies = true; if(i === ib) break; }
+    }
+    if(!applies) continue;
+    if(/^(off|closed)$/i.test(timePart)){ todays = []; continue; }
+    const spans = timePart.split(/\s*,\s*/).map(x=> x.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\+?$/));
+    if(!timePart || spans.some(x=> !x)) return null;
+    todays = spans.map(x=> [+x[1] * 60 + +x[2], +x[3] * 60 + +x[4]]);
+  }
+  if(todays === null) return { open:false, today:'Closed today' };
+  if(!todays.length) return { open:false, today:'Closed today' };
+  const fmt = v=>{ const h = Math.floor(v / 60) % 24, mm = v % 60; return (h % 12 || 12) + (mm ? ':' + String(mm).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); };
+  const open = todays.some(([a, b])=> b > a ? (mins >= a && mins < b) : (mins >= a || mins < b));
+  return { open, today: 'Today ' + todays.map(([a, b])=> fmt(a) + '–' + fmt(b)).join(', ') };
+}
+// Missing street address: look it up from the shop's map position (free Photon reverse geocoder),
+// a few at a time, and remember it on the shop so it's only asked once.
+const addrQueue = []; let addrBusy = false;
+function fillShopAddresses(list){
+  list.forEach(r=>{ if(!r.address && !r.addrTried && r.lat != null && !addrQueue.includes(r)){ addrQueue.push(r); } });
+  if(addrQueue.length && !addrBusy && navigator.onLine) runAddrQueue();
+}
+async function runAddrQueue(){
+  addrBusy = true; let changed = 0, any = 0;
+  while(addrQueue.length){
+    const r = addrQueue.shift(); r.addrTried = true;
+    try{
+      const d = await fetchJSON(`https://photon.komoot.io/reverse?lat=${r.lat}&lon=${r.lng}&limit=1&lang=en`, {}, 8000);
+      const p = ((d.features || [])[0] || {}).properties || {};
+      const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+      if(street || p.city){ r.address = [street, p.city || p.town || p.village || p.county].filter(Boolean).join(', '); r.addrNear = !p.housenumber; changed++; }
+    }catch(e){}
+    await new Promise(res=> setTimeout(res, 250));
+    any++;
+    if(changed >= 6){ changed = 0; renderMaintenance(); }
+  }
+  addrBusy = false;
+  if(any) setTimeout(renderMaintenance, 0); // async, so a re-render can't loop back here
+}
+function phoneHoursSearch(r){
+  const a = currentArea();
+  const where = r.address && /,/.test(r.address) ? r.address : [r.address, a ? bareTown(a.town) : '', a ? a.stateCode : ''].filter(Boolean).join(' ');
+  return `https://www.google.com/search?q=${encodeURIComponent(r.name + ' ' + where)}`;
+}
+
 var shopState = 'idle', shopProgress = '', shopFailWhy = '', shopStarted = 0;
+// How far to look: Closest (the few nearest of each kind, however far) or a fixed 5 / 10 / 20 / 40 mi.
+// The first search covers 15 mi for everything; picking 20 or 40 searches that far once.
+var shopRange = localStorage.getItem('stormops:shoprange') || 'auto', shopWidened = {};
+const SHOP_RANGES = [['auto','Closest'], ['5','5 mi'], ['10','10 mi'], ['20','20 mi'], ['40','40 mi']];
+async function setShopRange(v){
+  shopRange = v; try{ localStorage.setItem('stormops:shoprange', v); }catch(e){}
+  renderMaintenance();
+  const mi = +v; if(!mi || mi <= 15 || !userLoc || !navigator.onLine) return;
+  const key = mi + '_' + userLoc.lat.toFixed(2) + '_' + userLoc.lng.toFixed(2);
+  if(shopWidened[key]) return;
+  if(shopState === 'loading'){ setTimeout(()=>{ if(shopRange === v) setShopRange(v); }, 4000); return; }
+  shopWidened[key] = true;
+  const st = document.getElementById('statusMaint'); if(st){ st.textContent = `Looking out to ${mi} miles…`; st.className = 'status-line'; }
+  try{
+    const seen = new Set(liveResults.map(r=> r.name + '_' + r.lat.toFixed(4)));
+    const batch = await queryOverpassFor(LIVE_CATEGORIES, mi * 1609, 30000);
+    batch.forEach(r=>{ const k = r.name + '_' + r.lat.toFixed(4); if(!seen.has(k)){ seen.add(k); liveResults.push(r); } });
+    liveResults.sort((a, b)=> a.dist - b.dist);
+    if(st){ st.textContent = `Showing everything within ${mi} miles.`; st.className = 'status-line ok'; }
+  }catch(e){ shopWidened[key] = false; if(st){ st.textContent = `The map servers didn't answer for ${mi} miles (${e.why || e.message}). Tap ${mi} mi again in a minute.`; st.className = 'status-line warn'; } }
+  renderMaintenance();
+}
+// Hotels: mark one Full or Has rooms after calling (kept on this phone for a day).
+let hotelMarks = {}; try{ hotelMarks = JSON.parse(localStorage.getItem('stormops:hotelmarks') || '{}'); }catch(e){}
+function hotelKey(r){ return (r.name + '_' + (+r.lat).toFixed(4)).replace(/'/g, ''); }
+function hotelMark(r){ const m = hotelMarks[hotelKey(r)]; return m && Date.now() - m.t < 86400000 ? m : null; }
+function cycleHotelMark(k){
+  const cur = hotelMarks[k], next = !cur || Date.now() - cur.t >= 86400000 ? 'full' : cur.s === 'full' ? 'rooms' : null;
+  if(next) hotelMarks[k] = { s: next, t: Date.now() }; else delete hotelMarks[k];
+  try{ localStorage.setItem('stormops:hotelmarks', JSON.stringify(hotelMarks)); }catch(e){}
+  renderMaintenance();
+}
 async function findEverything(opts = {}){
   const statusEl = document.getElementById('liveStatus');
   if(!userLoc){ statusEl.textContent = 'Tap "Find Everything Near Me" first.'; return; }
@@ -2544,7 +2698,7 @@ async function findEverything(opts = {}){
       }
       break;
     }
-    pending = pending.filter(c=> (counts[c.key] || 0) < MIN_RESULTS);
+    pending = pending.filter(c=> (counts[c.key] || 0) < (c.key === 'hotel' ? 10 : MIN_RESULTS)); // hotels near a storm fill up, so keep more choices
     if(pending.length && i < RADIUS_STEPS_MI.length - 1){
       await new Promise(r=>setTimeout(r, 1200)); // pace requests so we don't get throttled
     }
@@ -3236,6 +3390,7 @@ function dropMiniMap(elId){ if(miniMaps[elId]){ try{ miniMaps[elId].remove(); }c
 
 function refreshMapMarkers(){
   if(!leafletMap) return;
+  if(cityView !== 'off') setTimeout(drawCityView, 0);
   ['jobs','leads','hazards','vendors'].forEach(k=>{ if(mapLayers[k]) mapLayers[k].clearLayers(); });
   drawZones();
   drawMarks();
@@ -3765,6 +3920,128 @@ function renderMarks(){
   }).join('') : `<div class="cat-empty">${marks.length ? 'None of that kind.' : 'No flagged properties yet.'}</div>`);
 }
 
+// ========== CITY COLORS (Map tab) ==========
+// The working town outlined and lightly shaded, with one color view at a time inside it:
+// damage, who has each area, done vs. left, or median home value.
+const CITY_VIEWS = [['off','Off'], ['damage','Damage'], ['who','Who has it'], ['done','Done / left'], ['value','Home value']];
+// Census ACS median home value by tract (Esri Living Atlas copy of the Census data: free, no key)
+const HOME_VALUE_URL = 'https://P3ePLMYs2RVChkJx.svcs.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/ACS_Housing_Units_Occupancy_View_Boundaries/FeatureServer/2';
+let cityView = localStorage.getItem('stormops:cityview') || 'off', cityViewLayer = null, cityViewBusy = false;
+const cityShapeCache = {}, homeValueCache = {};
+function geomRings(g){ if(!g) return []; if(g.type === 'Polygon') return g.coordinates; if(g.type === 'MultiPolygon') return g.coordinates.flat(); return []; }
+function geomBounds(g){ let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; geomRings(g).forEach(r=> r.forEach(([x, y])=>{ if(x < a) a = x; if(y < b) b = y; if(x > c) c = x; if(y > d) d = y; })); return isFinite(a) ? [a, b, c, d] : null; }
+async function cityShape(a){
+  const key = a.id || (a.town + a.state);
+  if(cityShapeCache[key] !== undefined) return cityShapeCache[key];
+  const town = bareTown(a.town).toLowerCase();
+  const c = cities.find(x=> x.geom && x.name.toLowerCase() === town);
+  let g = c ? c.geom : a.cityGeom || null;
+  if(!g && navigator.onLine){ try{ const b = await cityBoundary(bareTown(a.town), a.stateCode || a.state, a.lat, a.lng); if(b){ g = b.geom; a.cityGeom = g; saveAreas && saveAreas(); } }catch(e){} }
+  if(!g){ // no official outline: a 2-mile circle around the town center
+    const pts = []; for(let i = 0; i < 48; i++){ const t = i / 48 * 2 * Math.PI; pts.push([a.lng + Math.cos(t) * 2 / (69 * Math.cos(a.lat * Math.PI / 180)), a.lat + Math.sin(t) * 2 / 69]); }
+    pts.push(pts[0]); g = { type:'Polygon', coordinates:[pts], circle:true };
+  }
+  return (cityShapeCache[key] = g);
+}
+async function homeValues(a, bb){
+  const key = 'homeval:' + (a.id || a.town);
+  if(homeValueCache[key]) return homeValueCache[key];
+  const saved = await getJSON(key, null);
+  if(saved && Date.now() - saved.time < 90 * 86400000){ return (homeValueCache[key] = saved.data); }
+  const env = bb.map(v=> v.toFixed(4)).join(',');
+  const d = await fetchJSON(`${HOME_VALUE_URL}/query?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=GEOID,NAME,B25077_001E&returnGeometry=true&outSR=4326&maxAllowableOffset=0.0004&geometryPrecision=5&f=geojson`, {}, 25000);
+  if(d.error) throw new Error(d.error.message || 'server error');
+  const data = (d.features || []).map(f=>({ geom: f.geometry, val: (f.properties || {}).B25077_001E, name: (f.properties || {}).NAME || '' }));
+  await setJSON(key, { time: Date.now(), data });
+  return (homeValueCache[key] = data);
+}
+function cityViewBar(){
+  const el = document.getElementById('cityViewBar'); if(!el) return;
+  el.innerHTML = '<span>City colors:</span>' + CITY_VIEWS.map(([v, l])=> `<button class="${cityView === v ? 'on' : ''}" onclick="setCityView('${v}')">${l}</button>`).join('');
+}
+let cityFitNext = false;
+function setCityView(v){ cityView = v; cityFitNext = v !== 'off'; try{ localStorage.setItem('stormops:cityview', v); }catch(e){} cityViewBar(); drawCityView(); }
+async function drawCityView(){
+  cityViewBar();
+  const leg = document.getElementById('cityLegend');
+  if(!leafletMap || typeof L === 'undefined') return;
+  if(!cityViewLayer) cityViewLayer = L.layerGroup().addTo(leafletMap);
+  if(cityViewBusy) return; cityViewBusy = true;
+  try{
+    cityViewLayer.clearLayers();
+    if(cityView === 'off'){ if(leg) leg.innerHTML = ''; return; }
+    const a = currentArea();
+    if(!a){ if(leg) leg.innerHTML = '<div class="hint">Load a town on the Here tab first.</div>'; return; }
+    const g = await cityShape(a), rings = geomRings(g), bb = geomBounds(g);
+    const inCity = (lat, lng)=> pointInRings(lng, lat, rings);
+    const town = bareTown(a.town);
+    const outline = L.geoJSON(g, { style:{ color:'#15803d', weight:4, fillColor:'#22c55e', fillOpacity:.07, interactive:false } }).addTo(cityViewLayer);
+    if(cityFitNext){ cityFitNext = false; leafletMap.fitBounds(outline.getBounds(), { padding:[16, 16] }); } // show the whole town when a view is picked
+    let note = g.circle ? `No official boundary found for ${escapeHtml(town)}, so this is a 2-mile circle. ` : '';
+    if(cityView === 'value'){
+      if(leg) leg.innerHTML = '<div class="hint">Loading Census home values…</div>';
+      let tracts;
+      try{ tracts = await homeValues(a, bb); }catch(e){ if(leg) leg.innerHTML = `<div class="hint">${note}Couldn't load home values (${escapeHtml(e.message)}). Needs signal the first time; then it's saved.</div>`; return; }
+      const vals = tracts.map(t=> t.val).filter(v=> v > 0).sort((x, y)=> x - y);
+      const q = p=> vals[Math.min(vals.length - 1, Math.floor(p * vals.length))];
+      const cuts = vals.length ? [q(.2), q(.4), q(.6), q(.8)] : [];
+      const STY = [['#d4d4d4', .05], ['#bbf7d0', .16], ['#4ade80', .28], ['#16a34a', .42], ['#14532d', .55]];
+      const cls = v=> cuts.filter(c=> v >= c).length;
+      tracts.forEach(t=>{
+        if(!t.geom) return;
+        const has = t.val > 0, k = has ? cls(t.val) : -1;
+        L.geoJSON(t.geom, { style: has ? { color:'#14532d', weight:1, opacity:.5, fillColor: STY[k][0], fillOpacity: STY[k][1], interactive:false } : { color:'#9ca3af', weight:1, dashArray:'4 4', fillOpacity:0, interactive:false } }).addTo(cityViewLayer);
+        const gb = geomBounds(t.geom); if(!gb) return;
+        const cx = (gb[0] + gb[2]) / 2, cy = (gb[1] + gb[3]) / 2;
+        L.marker([cy, cx], { interactive:false, icon: L.divIcon({ className:'', html:`<span class="hv-lbl${k >= 3 ? ' hi' : ''}">${has ? '$' + Math.round(t.val / 1000) + 'k' : 'no data'}</span>`, iconSize:[0, 0] }) }).addTo(cityViewLayer);
+      });
+      if(leg) leg.innerHTML = `<div class="city-legend">${STY.map(([c, o], i)=> `<span><i style="background:${c}; opacity:${Math.max(o * 1.6, .25)}"></i>${i === 0 ? 'Lowest' : i === 4 ? 'Highest' : ''}</span>`).join('')}</div>
+        <div class="hint">${note}Median value of owner-occupied homes by Census tract (Census estimates, 2020–2024). Darker green = higher-value areas. These are neighborhood averages, not single houses, and every area stays on the map so damage and jobs there still show.</div>`;
+      return;
+    }
+    // a fine grid over the town; each square colored by what's inside it
+    const [x0, y0, x1, y1] = bb;
+    let step = 0.004; while(((x1 - x0) / (step * 1.3)) * ((y1 - y0) / step) > 1600) step *= 1.4;
+    const sx = step * 1.3, cells = [];
+    for(let y = y0; y < y1; y += step) for(let x = x0; x < x1; x += sx){ const cy = y + step / 2, cx = x + sx / 2; if(inCity(cy, cx)) cells.push({ y, x, cy, cx }); }
+    const cellOf = (lat, lng)=> cells.find(c=> lat >= c.y && lat < c.y + step && lng >= c.x && lng < c.x + sx);
+    const paint = (c, color, op)=> L.rectangle([[c.y, c.x], [c.y + step, c.x + sx]], { stroke:false, fillColor: color, fillOpacity: op, interactive:false }).addTo(cityViewLayer);
+    if(cityView === 'damage'){
+      const pts = [];
+      marks.forEach(m=>{ if(m.lat != null) pts.push([m.lat, m.lng, m.type === 'stay' ? 2 : 1]); });
+      if(affData){ (affData.lsr || []).forEach(r=>{ const w = reportWeight(r); if(w) pts.push([r.lat, r.lng, w.w]); }); (affData.dat || []).forEach(p=> pts.push([p.lat, p.lng, 2])); }
+      jobs.forEach(j=>{ if(j.lat) pts.push([j.lat, j.lng, 1]); });
+      const heat = new Map();
+      pts.forEach(([la, lo, w])=>{ const c = cellOf(la, lo); if(c) heat.set(c, (heat.get(c) || 0) + w); });
+      heat.forEach((h, c)=> paint(c, h >= 6 ? '#dc2626' : h >= 3 ? '#f97316' : '#facc15', .5));
+      if(leg) leg.innerHTML = `<div class="city-legend"><span><i style="background:#facc15"></i>Some</span><span><i style="background:#f97316"></i>More</span><span><i style="background:#dc2626"></i>Most</span></div>
+        <div class="hint">${note}${heat.size ? '' : 'Nothing marked inside ' + escapeHtml(town) + ' yet. '}Based on National Weather Service storm reports${affData ? '' : ' (open the Affected tab once to load them)'}, your crew's flags and your jobs.</div>`;
+      return;
+    }
+    if(cityView === 'who'){
+      const used = new Map();
+      cells.forEach(c=>{
+        const t = territories.find(t=> pointInPoly(c.cy, c.cx, t.points));
+        const z = !t && zones.find(z=> pointInPoly(c.cy, c.cx, z.points));
+        const who = t ? (t.rep || 'Unassigned') : z ? (z.worker || 'Unassigned') : null;
+        if(!who) return;
+        const color = t ? (t.color || repColor(t.rep)) : z.color;
+        used.set(who, color); paint(c, color, .4);
+      });
+      if(leg) leg.innerHTML = `<div class="city-legend">${[...used].map(([w, c])=> `<span><i style="background:${c}"></i>${escapeHtml(w)}</span>`).join('') || ''}</div>
+        <div class="hint">${note}${used.size ? 'From your sales territories and search zones. Clear areas are nobody\u2019s yet.' : 'No territories or zones inside ' + escapeHtml(town) + ' yet. Draw them on the Sales tab or with Draw Search Zone.'}</div>`;
+      return;
+    }
+    if(cityView === 'done'){
+      const COL = { 'Done':'#16a34a', 'In progress':'#f59e0b', 'Not started':'#dc2626' }; let n = 0;
+      cells.forEach(c=>{ const z = zones.find(z=> pointInPoly(c.cy, c.cx, z.points)); if(z){ paint(c, COL[z.status] || '#dc2626', .4); n++; } });
+      if(leg) leg.innerHTML = `<div class="city-legend"><span><i style="background:#16a34a"></i>Done</span><span><i style="background:#f59e0b"></i>In progress</span><span><i style="background:#dc2626"></i>Not started</span></div>
+        <div class="hint">${note}${n ? 'From your search zones. Tap a zone\u2019s status on the list below to change it. Clear areas have no zone.' : 'No search zones inside ' + escapeHtml(town) + ' yet. Use Draw Search Zone above the map.'}</div>`;
+    }
+  }finally{ cityViewBusy = false; }
+}
+
+cityViewBar();
 // ========== BOX DRAWING (every map) ==========
 // Press, drag to the size you want, let go. The box then gets round handles:
 // drag a corner to resize, drag the middle one to move it. Drag on the map
@@ -5424,7 +5701,7 @@ function withTimeout(promise, ms){ return Promise.race([promise, new Promise((_,
 // Overpass (open map search) is free but its main server is often busy,
 // especially on phone carriers where many people share one address. Try the
 // public mirrors in turn before giving up.
-const APP_BUILD = '5.3';
+const APP_BUILD = '5.4';
 const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -6392,7 +6669,7 @@ async function saveFoundShop(catKey, lat, lng){
   if(vendors.some(v=>v.name.toLowerCase()===r.name.toLowerCase() && Math.abs((v.lat||0)-r.lat) < 0.01)){ toast('Already a trusted vendor.'); return; }
   const cat = Object.keys(OSM_TO_VENDOR).find(k=>OSM_TO_VENDOR[k].includes(catKey)) || 'Diesel Mechanics';
   const a = currentArea();
-  vendors.push({ id:'v_' + Date.now(), name: r.name, category: cat, address: r.address, phone: r.phone, lat: r.lat, lng: r.lng, town: a ? a.town : '', added: Date.now() });
+  vendors.push({ id:'v_' + Date.now(), name: r.name, category: cat, address: r.address, phone: r.phone, hours: r.hours || '', web: r.web || '', kind: r.kind || '', lat: r.lat, lng: r.lng, town: a ? a.town : '', added: Date.now() });
   await saveVendors();
   renderMaintenance(); if(leafletMap) refreshMapMarkers();
   toast('Saved ' + r.name + ' as a trusted vendor.');
