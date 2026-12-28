@@ -1,0 +1,17 @@
+{
+  "town": "Macomb", "state": "IL", "county": "McDonough", "checked": "2026-12-28",
+  "summary": "City streets, city trees and storm debris on public property go through Public Works (the city has its own forester). Contractor registration and right-of-way permits go through Community Development. Inside city limits power is Ameren Illinois; much of the rural area around Macomb is McDonough Power Cooperative.",
+  "contacts": [
+    { "group": "utility", "name": "Ameren Illinois outages and downed lines", "phone": "1-800-755-5000", "notes": "Electric inside Macomb city limits. Customer service (electric and gas) is (888) 789-2477.", "web": "https://www.ameren.com/illinois/outage", "source": "https://cityofmacomb.com/city-resources/" },
+    { "group": "utility", "name": "McDonough Power Cooperative outages", "phone": "309-837-1400", "address": "1210 W Jackson St, Macomb", "notes": "Rural co-op lines around Macomb. Office (weekdays 7am-4pm, vegetation questions): 309-833-2101.", "web": "https://www.mcdonoughpower.com", "source": "https://archive.icl.coop/wp-content/uploads/2026/03/MCD_0426_CS.pdf" },
+    { "group": "police", "name": "Macomb Police non-emergency", "person": "Todd Tedrow, Police Chief", "phone": "(309) 833-4505", "address": "120 S McArthur St", "notes": "Report a tree blocking a street here. Call 911 for emergencies.", "source": "https://cityofmacomb.com/police/" },
+    { "group": "fire", "name": "Macomb Fire Department non-emergency", "person": "Dan Meyer, Fire Chief", "phone": "(309) 836-7800", "address": "219 W Jackson St", "notes": "911 for emergencies only.", "source": "https://cityofmacomb.com/fire-department/" },
+    { "group": "roads", "name": "Public Works (Streets and City Forester)", "person": "Alice Ohrtmann, Public Works Director; Skipper Bowles, City Forester; Brad Whitford, Street Operations", "phone": "(309) 833-2821", "address": "233 Center St", "notes": "Street maintenance and the city's 4,000+ trees. Ask here about city trees, parkway trees and storm debris.", "source": "https://cityofmacomb.com/public-works/" },
+    { "group": "building", "name": "Community Development (permits, contractor registration)", "person": "Julie Leonard, Director", "phone": "(309) 833-4944", "address": "232 E Jackson St", "notes": "Contractor Registration Form, building permits and right-of-way permits. Fees and tree-permit rules weren't listed online; ask when you call.", "source": "https://cityofmacomb.com/community-development/" },
+    { "group": "hall", "name": "City Hall", "phone": "(309) 833-2575", "address": "232 E Jackson St, Macomb, IL 61455", "web": "https://cityofmacomb.com", "source": "https://cityofmacomb.com/city-resources/" },
+    { "group": "admin", "name": "City Administrator", "person": "Scott Coker", "phone": "(309) 837-0501", "address": "232 E Jackson St", "source": "https://cityofmacomb.com/city-administrator/" },
+    { "group": "police", "name": "McDonough County Sheriff", "phone": "(309) 833-4167", "notes": "Roads and calls outside city limits.", "source": "https://cityofmacomb.com/city-resources/" }
+  ],
+  "web": "https://cityofmacomb.com",
+  "notFound": "Not found online: the mayor's name, brush and storm debris pickup rules, contractor registration fees, and a county highway department number."
+}

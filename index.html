@@ -670,6 +670,15 @@
   .leaflet-bottom.leaflet-left .acc-chip{ margin-bottom:24px; }
   .see-all-btn{ display:flex; width:100%; align-items:center; justify-content:center; gap:8px; min-height:48px; margin:8px 0 4px; border-radius:10px; border:1.5px solid var(--accent); background:transparent; color:var(--accent); font-weight:800; font-size:14px; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; }
   .check-more{ width:100%; min-height:44px; margin-top:6px; border-radius:10px; border:1px dashed var(--line); background:transparent; color:var(--text-dim); font-weight:700; cursor:pointer; }
+  .base-switch{ display:flex; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:3px; gap:2px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .base-switch button{ border:0; background:transparent; color:var(--text); font:600 13px var(--font-body); padding:7px 11px; border-radius:7px; cursor:pointer; min-height:34px; }
+  .base-switch button.on{ background:var(--accent); color:var(--accent-ink); }
+  .leaflet-container{ font-family:var(--font-body); background:#e8eee9; }
+  .base-switch.inline{ display:inline-flex; box-shadow:none; }
+  .base-switch button:disabled{ opacity:.4; }
+  .gmap-head{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px; }
+  .leaflet-bar a, .leaflet-bar button{ border-radius:8px !important; }
+  .leaflet-touch .leaflet-bar{ border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
 </style>
 </head>
 <body>
@@ -1951,7 +1960,10 @@ function renderMaintenance(){
   SHOP_LAYOUT.forEach(g=> g.cats.forEach(([cat])=>{ rows[cat] = shopRows(cat); total += rows[cat].length; }));
   if(!total){
     chips.innerHTML = '';
-    results.innerHTML = `<div class="empty-state">Nothing loaded yet for this area.<br>Tap ↻ Refresh above.</div>`;
+    results.innerHTML = shopState === 'loading' ? `<div class="empty-state">Searching for shops, fuel and repair near ${escapeHtml(a ? bareTown(a.town) : 'you')}…</div>`
+      : shopState === 'failed' ? `<div class="empty-state">The free map servers didn't answer (they get busy after storms). Nothing was found, but that doesn't mean there are no shops.<br>Wait a minute and tap ↻ Refresh above.</div>`
+      : shopState === 'done' ? `<div class="empty-state">The free map data lists no shops near here. Try "Search near a different town" below, or a dealer button above.</div>`
+      : `<div class="empty-state">Nothing loaded yet for this area.<br>Tap ↻ Refresh above.</div>`;
     return;
   }
   const chip = (key, label, n)=>`<button class="shop-chip${shopFilter === key ? ' on' : ''}${n === 0 ? ' none' : ''}" onclick="shopFilter='${key.replace(/'/g,"\\'")}'; renderMaintenance();">${label}${n != null ? `<b>${n}</b>` : ''}</button>`;
@@ -2451,6 +2463,7 @@ async function queryOverpassFor(cats, radiusMeters){
   }).filter(Boolean);
 }
 
+var shopState = 'idle';
 async function findEverything(opts = {}){
   const statusEl = document.getElementById('liveStatus');
   if(!userLoc){ statusEl.textContent = 'Tap "Find Everything Near Me" first.'; return; }
@@ -2480,6 +2493,7 @@ async function findEverything(opts = {}){
   if(!navigator.onLine){ await useSaved('No signal.'); return; }
 
   liveResults = [];
+  shopState = 'loading'; renderMaintenance();
   const seen = new Set();
   const counts = {};
   LIVE_CATEGORIES.forEach(c=> counts[c.key] = 0);
@@ -2514,11 +2528,12 @@ async function findEverything(opts = {}){
     }
   }
 
-  if(!liveResults.length && anyError){ await useSaved('Search failed.'); return; }
+  shopState = (!liveResults.length && anyError) ? 'failed' : 'done';
+  if(!liveResults.length && anyError){ await useSaved('Search failed.'); renderMaintenance(); return; }
   liveResults.sort((a,b)=>a.dist-b.dist);
   liveCache[cacheKey] = liveResults;
   if(liveResults.length) await setJSON('shops:' + cacheKey, { time: Date.now(), lat: userLoc.lat, lng: userLoc.lng, results: liveResults });
-  renderLiveResults();
+  renderLiveResults(); renderMaintenance();
   if(!anyError){
     const stillEmpty = LIVE_CATEGORIES.filter(c=>!counts[c.key]).map(c=>c.label);
     statusEl.textContent = `${liveResults.length} places found and saved for no-signal use.` +
@@ -2915,37 +2930,87 @@ const COUNTY_GIS = {
   'cook county|illinois': (addr)=>`https://maps.cookcountyil.gov/cookviewer/?search=${encodeURIComponent(addr||'')}`
 };
 
+// ---------- base maps ----------
+// Street map: OpenFreeMap's modern vector style (free, no key, commercial use OK),
+// drawn sharp at any zoom by MapLibre. Its code loads in the background after
+// the app opens; until then, or on a phone without WebGL, or if the style can't
+// load, the classic OpenStreetMap tiles are used instead.
+const OFM_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const OSM_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTR = '&copy; OpenStreetMap contributors';
+const MLGL = 'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/';
+const MLGL_LEAFLET = 'https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js';
+let glReady = null;
+function hasWebGL(){ try{ const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }catch(e){ return false; } }
+function loadModernMaps(){
+  if(glReady) return glReady;
+  if(typeof L === 'undefined' || !hasWebGL()) return glReady = Promise.resolve(false);
+  const add = (tag, attrs)=> new Promise((res, rej)=>{ const el = document.createElement(tag); Object.assign(el, attrs); el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+  glReady = add('link', { rel:'stylesheet', href: MLGL + 'maplibre-gl.css' }).catch(()=>{})
+    .then(()=> window.maplibregl ? null : add('script', { src: MLGL + 'maplibre-gl.js' }))
+    .then(()=> L.maplibreGL ? null : add('script', { src: MLGL_LEAFLET }))
+    .then(()=> !!(window.maplibregl && L.maplibreGL)).catch(()=> false);
+  return glReady;
+}
+function streetLayer(maxZoom){
+  const group = L.layerGroup();
+  const osm = ()=> L.tileLayer(OSM_URL, { maxZoom: maxZoom || 19, maxNativeZoom: 19, attribution: OSM_ATTR });
+  if(window.maplibregl && L.maplibreGL){
+    try{
+      const gl = L.maplibreGL({ style: OFM_STYLE, interactive: false, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' + OSM_ATTR });
+      group.addLayer(gl);
+      const fallBack = ()=>{ if(group.hasLayer(gl)){ group.removeLayer(gl); group.addLayer(osm()); } };
+      group.on('add', ()=>{
+        const m = gl.getMaplibreMap && gl.getMaplibreMap(); if(!m || m._soWired) return; m._soWired = true;
+        let ok = false; m.once('load', ()=>{ ok = true; });
+        m.on('error', ()=>{ if(!ok) fallBack(); });
+        setTimeout(()=>{ if(!ok) fallBack(); }, 12000);
+      });
+      return group;
+    }catch(e){}
+  }
+  group.addLayer(osm());
+  return group;
+}
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+function satelliteLayer(hd){
+  return L.layerGroup([
+    L.tileLayer(hd ? 'https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' : ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 21, maxNativeZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', errorTileUrl: hd ? ESRI + 'World_Imagery/MapServer/tile/19/0/0' : '' }),
+    L.tileLayer(ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19 }),
+    L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19 })
+  ]);
+}
+// A clean Map | Satellite switch in the map's corner. views: [[label, layer], ...]
+function addBaseSwitch(map, views, storeKey, start){
+  let cur = start || views[0][0];
+  try{ if(storeKey) cur = localStorage.getItem(storeKey) || cur; }catch(e){}
+  if(!views.some(v=>v[0] === cur)) cur = views[0][0];
+  views.forEach(([k, l])=>{ if(k === cur) l.addTo(map); });
+  const Ctl = L.Control.extend({ options:{ position:'topright' }, onAdd(){
+    const box = L.DomUtil.create('div', 'base-switch');
+    L.DomEvent.disableClickPropagation(box);
+    const draw = ()=>{ box.innerHTML = ''; views.forEach(([k, l])=>{
+      const b = L.DomUtil.create('button', k === cur ? 'on' : '', box); b.type = 'button'; b.textContent = k;
+      b.onclick = ()=>{ if(k === cur) return; views.forEach(([k2, l2])=>{ if(k2 === cur) map.removeLayer(l2); }); l.addTo(map); cur = k;
+        try{ if(storeKey) localStorage.setItem(storeKey, k); }catch(e){} draw(); };
+    }); };
+    draw(); return box;
+  }});
+  new Ctl().addTo(map);
+}
+window.addEventListener('load', ()=> setTimeout(()=>{ (window.requestIdleCallback || setTimeout)(()=> loadModernMaps()); }, 1500));
+
 function initMap(){
   if(leafletMap) return;
   if(typeof L === 'undefined'){ setStatus('mapStatus', 'The map needs signal the first time it loads. After that it works offline.', 'warn'); return; }
   const a0 = currentArea();
   const c0 = userLoc && !userLoc.approx ? userLoc : a0;
   leafletMap = L.map('leafletMap').setView(c0 ? [c0.lat, c0.lng] : [40.5, -89.0], c0 ? 16 : 7); // no fix yet: central IL until GPS answers
-  const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
-  });
-  // Free Esri imagery with road and place labels on top, the closest no-cost
-  // match to Google's hybrid view (Google's own tiles need a billing account).
-  const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
-  const satellite = L.layerGroup([
-    L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
-    L.tileLayer(esri + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
-    L.tileLayer(esri + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
-  ]);
-  let base = 'streets';
-  try{ base = localStorage.getItem('stormops:basemap') || 'streets'; }catch(e){}
-  (base === 'satellite' ? satellite : streets).addTo(leafletMap);
-  satellite.eachLayer(l=> l.options && (l.options.maxZoom = 21, l.options.maxNativeZoom = 19));
-  // Esri's "Clarity" imagery is often newer and sharper close in; same free terms
-  const satHD = L.layerGroup([
-    L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19, attribution: 'Imagery &copy; Esri' }),
-    L.tileLayer(esri + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19 })
-  ]);
-  if(base === 'satellite-hd'){ leafletMap.removeLayer(base === 'satellite' ? satellite : streets); satHD.addTo(leafletMap); }
-  L.control.layers({ 'Streets': streets, 'Satellite': satellite, 'Satellite HD (sharper)': satHD }, null, { position:'topright' }).addTo(leafletMap);
+  // Old saved choices ('streets', 'satellite', 'satellite-hd') map onto the new switch
+  try{ const old = localStorage.getItem('stormops:basemap'); if(old && !/^(Map|Satellite|Sharper)$/.test(old)) localStorage.setItem('stormops:basemap', old === 'satellite' ? 'Satellite' : old === 'satellite-hd' ? 'Sharper' : 'Map'); }catch(e){}
+  addBaseSwitch(leafletMap, [['Map', streetLayer(21)], ['Satellite', satelliteLayer(false)], ['Sharper', satelliteLayer(true)]], 'stormops:basemap');
   leafletMap.setMaxZoom(21);
-  leafletMap.on('baselayerchange', e=>{ try{ localStorage.setItem('stormops:basemap', /HD/.test(e.name) ? 'satellite-hd' : e.name === 'Satellite' ? 'satellite' : 'streets'); }catch(_){} });
 
   mapLayers.jobs = L.layerGroup().addTo(leafletMap);
   mapLayers.leads = L.layerGroup().addTo(leafletMap);
@@ -3099,12 +3164,8 @@ function miniMap(elId, lat, lng, rings, opts = {}){
   if(!el || typeof L === 'undefined'){ if(el) el.innerHTML = '<div class="cat-empty">Map needs signal the first time.</div>'; return; }
   dropMiniMap(elId);
   const m = L.map(el, { zoomControl:true, attributionControl:false, scrollWheelZoom:false, zoomAnimation:false, fadeAnimation:false, markerZoomAnimation:false }).setView([lat, lng], opts.zoom || 19);
-  const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
-  if(opts.streets) L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(m);
-  else{
-    L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19, errorTileUrl: esri + 'World_Imagery/MapServer/tile/19/0/0' }).addTo(m);
-    L.tileLayer(esri + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19 }).addTo(m);
-  }
+  m.setMaxZoom(21);
+  addBaseSwitch(m, [['Satellite', satelliteLayer(true)], ['Map', streetLayer(21)]], 'stormops:minibase', opts.streets ? 'Map' : 'Satellite');
   // Only draw the lot if its outline is real lat/lng near the dot. A county
   // server that ignores the coordinate request sends feet or meters instead,
   // which used to throw the map off to the other side of the world.
@@ -3786,6 +3847,7 @@ const OUTAGE_MAPS = [
   [/we energies|wisconsin electric/i, 'https://www.we-energies.com/outages/outage-map'], [/consumers energy/i, 'https://www.consumersenergy.com/outagemap'],
   [/dte/i, 'https://outage.dteenergy.com/map'], [/xcel|northern states/i, 'https://outagemap.xcelenergy.com/'], [/entergy/i, 'https://www.etrviewoutage.com/map'],
   [/oncor/i, 'https://stormcenter.oncor.com/'], [/centerpoint/i, 'https://tracker.centerpointenergy.com/'], [/aep|appalachian|ohio power|indiana michigan|southwestern electric|public service co.* oklahoma/i, 'https://www.aep.com/outages'],
+  [/mcdonough power/i, '309-837-1400'], [/western illinois electric/i, '1-800-576-3125'], [/illinois power coop|ameren illinois|central illinois public|cips/i, '1-800-755-5000'],
   [/georgia power/i, 'https://outagemap.georgiapower.com/'], [/alabama power/i, 'https://outagemap.alabamapower.com/'], [/florida power|fpl/i, 'https://www.fplmaps.com/']
 ];
 function outageMapFor(name){ const m = OUTAGE_MAPS.find(([re])=>re.test(name || '')); return m ? m[1] : ''; }
@@ -4082,7 +4144,7 @@ function townSectionHtml(a){
     rows += pack.contacts.map(c=> phoneRow(c.name, [c.person, c.hours, c.notes, c.address].filter(Boolean).join(' · '), c.phone, PACK_ICONS[c.group] || '📞', c.web || c.source)).join('');
     if(pack.notFound) rows += `<div class="hint" style="margin:6px 0;">${escapeHtml(pack.notFound)}</div>`;
   }else{
-    const offices = (a.offices || []).filter(o=> o.dist <= 5 || new RegExp('\\b' + town.replace(/[.*+?^${}()|[\]\\]/g, '') + '\\b', 'i').test(o.name + ' ' + o.address));
+    const offices = (a.offices || []).filter(o=> officeInArea(o, a));
     const pick = (g, n = 1)=> offices.filter(o=>o.group === g).slice(0, n);
     const hall = pick('hall')[0];
     rows += hall ? phoneRow(hall.name, (hall.address || 'Town hall') + ' · ' + hall.dist.toFixed(1) + ' mi', hall.phone || info.phone, '🏛️', hall.web || site)
@@ -4090,11 +4152,13 @@ function townSectionHtml(a){
     if(info.mayor) rows += phoneRow(`Mayor / village president: ${info.mayor}`, `From Wikidata${info.mayorSince ? ', in office since ' + info.mayorSince : ''}. It can be out of date, so confirm with the town hall.`, '', '🎖️', '');
     [['roads', 2], ['building', 1], ['police', 1], ['fire', 1], ['ema', 1]].forEach(([g, n])=> pick(g, n).forEach(o=>{
       const G = OFFICE_GROUPS.find(x=>x.key === g);
-      rows += phoneRow(o.name, (o.address || G.label) + ' · ' + o.dist.toFixed(1) + ' mi' + (o.phone ? '' : ' · no phone in map data'), o.phone, G.icon, o.web);
+      const sub = (o.address || G.label) + ' · ' + o.dist.toFixed(1) + ' mi';
+      rows += o.phone ? phoneRow(o.name, sub, o.phone, G.icon, o.web) : searchRow(o.name, sub + ' · no number in the free map data. Tap to look it up.', `${o.name} ${town} ${st} phone`, G.icon);
     }));
     if(!pick('roads').length) rows += searchRow(`${town} Public Works / Streets`, 'Trees on village streets and parkways, brush and storm debris pickup', `${town} ${st} public works phone`, '🚧');
     if(!pick('building').length) rows += searchRow(`${town} Building / Permits`, 'Contractor registration, tree removal or right-of-way permits', `${town} ${st} contractor registration tree removal permit`, '📝');
     if(!pick('police').length) rows += searchRow(`${town} Police non-emergency`, 'Trees blocking roads, traffic control', `${town} ${st} police non emergency number`, '🚓');
+    if(!pick('fire').length) rows += searchRow(`${town} Fire Department non-emergency`, 'Not in the free map data. Tap to look it up.', `${town} ${st} fire department non emergency phone`, '🚒');
   }
   const links = host ? `<div class="btn-row town-links">
       <a class="small-btn go" href="${escapeHtml(site)}" target="_blank" rel="noopener">🌐 Town website</a>
@@ -4354,9 +4418,8 @@ function openSalesMap(){
   if(!salesMap){
     const c = (userLoc && !userLoc.approx) ? userLoc : currentArea();
     salesMap = L.map('salesMap').setView(c ? [c.lat, c.lng] : [40.5, -89], c ? 15 : 6);
-    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
-    salesBase.streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap contributors' }).addTo(salesMap);
-    salesBase.sat = L.layerGroup([L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom:19, attribution:'Imagery &copy; Esri' }), L.tileLayer(esri + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom:19 })]);
+    salesBase.streets = streetLayer(19).addTo(salesMap);
+    salesBase.sat = satelliteLayer(false);
     salesLayers = L.layerGroup().addTo(salesMap);
     drawCityOutlines(salesMap);
     salesDrawEvents();
@@ -4867,7 +4930,7 @@ function openAffected(){
   const c = affCenter();
   if(!affMap){
     affMap = L.map('affMap', { zoomControl:true }).setView(c ? [c.lat, c.lng] : [40.5, -89], c ? 11 : 6);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap contributors' }).addTo(affMap);
+    addBaseSwitch(affMap, [['Map', streetLayer(19)], ['Satellite', satelliteLayer(false)]], 'stormops:affbase');
     affLayers.path = L.layerGroup().addTo(affMap);
     affLayers.out = L.layerGroup().addTo(affMap);
     affLayers.cams = L.layerGroup().addTo(affMap);
@@ -5345,7 +5408,11 @@ async function arriveAt(lat, lng, label, fix = {}){
   userLoc = { lat, lng, acc: fix.acc, manual: fix.src === 'map' || fix.src === 'typed' };
   await saveAreas();
   announceArea(area);
-  if(navigator.onLine) await refreshArea(area, { force:true });
+  if(navigator.onLine){
+    await refreshArea(area, { force:true });
+    // Shops, fuel, repair etc. for the new spot. This used to wait for a manual Refresh, so a typed town showed an empty Shops tab.
+    findEverything().catch(()=>{}).then(()=> renderMaintenance());
+  }
   else setStatus('hereStatus', 'No signal. Area saved. Everything else fills in once you have a connection.', 'warn');
 }
 
@@ -5461,6 +5528,28 @@ function officeGroupFor(t){
   if(t.amenity === 'fire_station') return 'fire';
   if(t.amenity === 'courthouse') return 'court';
   return 'gov';
+}
+// Is this office really for the town/county being worked? The open-map search
+// reaches ~25-40 miles out, so without this a town whose own police or county
+// offices aren't mapped got a neighbor's (e.g. Macomb showed Carthage police
+// and the Schuyler County sheriff). County-level offices must name this county;
+// town offices must name the town or sit right in it.
+function officeInArea(o, a){
+  if(!a) return true;
+  const esc = x=> x.replace(/[.*+?^${}()|[\]\\]/g, '');
+  const town = bareTown(a.town || '').toLowerCase(), co = (a.county || '').toLowerCase().replace(/ county$/, '');
+  const txt = ((o.name || '') + ' ' + (o.address || '')).toLowerCase();
+  const namesCounty = /\bcounty\b|\bparish\b/.test(txt);
+  if(['sheriff', 'ema', 'court', 'assess'].includes(o.group) || namesCounty){
+    if(co && new RegExp('\\b' + esc(co) + '\\b').test(txt)) return true;
+    return !namesCounty && o.dist <= 3;
+  }
+  if(town && new RegExp('\\b' + esc(town) + '\\b').test(txt)) return true;
+  return o.dist <= 2.5;
+}
+function officePlace(o){
+  const m = (o.address || '').match(/([A-Za-z .'-]+)$/); const city = o.address && /\d/.test(o.address) ? (o.address.split(' ').slice(-1)[0] || '') : '';
+  return (o.address ? o.address + ' · ' : '') + o.dist.toFixed(1) + ' mi away';
 }
 async function findOffices(lat, lng){
   const R = 40000; // ~25 mi
@@ -5679,21 +5768,33 @@ async function lookupParcelOffline(lat, lng){
 // Google's plain embed needs no key or account. It's a second opinion on
 // where the pin is, and Google often finds house numbers the free geocoder
 // misses. Needs signal; the Open button hands off to the Google Maps app.
-let gmapTarget = null, gmapType = 'k';
+let gmapTarget = null, gmapType = 'sv';
+// Street View: ground-level photos of the house from Google's free, keyless
+// embed. Satellite / Map: Google's own view as a second opinion on the pin.
 function showGoogleView(target){
   gmapTarget = target || gmapTarget;
   const box = document.getElementById('gmapBox'); if(!box || !gmapTarget) return;
+  const hasXY = gmapTarget.lat != null;
+  if(gmapType === 'sv' && !hasXY) gmapType = 'k';
   const q = gmapTarget.q || `${gmapTarget.lat},${gmapTarget.lng}`;
-  const open = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-  const head = `<div class="gmap-head"><b>Google Maps check</b>
-    <button class="small-btn${gmapType === 'k' ? ' go' : ''}" type="button" onclick="gmapType='k'; showGoogleView()">Satellite</button>
-    <button class="small-btn${gmapType === 'm' ? ' go' : ''}" type="button" onclick="gmapType='m'; showGoogleView()">Map</button>
-    <a class="small-btn" href="${open}" target="_blank" rel="noopener">Open in Google Maps</a></div>`;
+  const open = gmapType === 'sv' && hasXY
+    ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${gmapTarget.lat},${gmapTarget.lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  const seg = (k, label, dis)=> `<button type="button" class="${gmapType === k ? 'on' : ''}" ${dis ? 'disabled title="Tap a house on the map first"' : ''} onclick="gmapType='${k}'; showGoogleView()">${label}</button>`;
+  const head = `<div class="gmap-head"><b>House view</b>
+    <div class="base-switch inline">${seg('sv', 'Street View', !hasXY)}${seg('k', 'Satellite')}${seg('m', 'Map')}</div>
+    <a class="small-btn" href="${open}" target="_blank" rel="noopener">Open in Google Maps ↗</a></div>`;
+  const src = gmapType === 'sv'
+    ? `https://maps.google.com/maps?layer=c&cbll=${gmapTarget.lat},${gmapTarget.lng}&cbp=11,0,0,0,0&output=svembed`
+    : `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=19&t=${gmapType}&output=embed`;
+  const cap = gmapType === 'sv'
+    ? 'Street-level photo from Google at the pinned spot. Drag to look around. Photos can be a few years old, and rural roads may have none; if it\'s blank, tap Open in Google Maps.'
+    : (gmapTarget.q ? 'Google’s pin for: ' + escapeHtml(gmapTarget.q) : 'Google’s view of the spot the app checked') + '.';
   box.className = 'gmap-box';
   box.innerHTML = navigator.onLine
-    ? head + `<iframe title="Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=19&t=${gmapType}&output=embed"></iframe>
-      <div class="mini-cap" style="padding:6px 10px; margin:0;">${gmapTarget.q ? 'Google’s pin for: ' + escapeHtml(gmapTarget.q) : 'Google’s view of the spot the app checked'}.</div>`
-    : head + '<div class="cat-empty" style="margin:0 10px 10px;">No signal, so Google Maps can’t load. The app’s own satellite view above still works if you’ve viewed this spot before.</div>';
+    ? head + `<iframe title="House view" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen src="${src}"></iframe>
+      <div class="mini-cap" style="padding:6px 10px; margin:0;">${cap}</div>`
+    : head + '<div class="cat-empty" style="margin:0 10px 10px;">No signal, so Street View and Google can’t load. The app’s own satellite view above still works if you’ve viewed this spot before.</div>';
 }
 
 // ---------- owner lookup ----------
@@ -5917,14 +6018,17 @@ function quickCallsHtml(a){
 function callListHtml(a){
   if(!a) return `<div class="empty-state">Load an area and this fills in with the people to call there: the electric utility, county assessor and GIS, road departments, the village hall, the sheriff, and anyone you've saved.</div>`;
   const co = a.county ? a.county + ' County' : 'county', st = a.state || '';
-  const offices = a.offices || [];
-  const nearest = g => offices.filter(o=>o.group===g).slice(0, 2);
+  const allOffices = a.offices || [];
+  const offices = allOffices.filter(o=> officeInArea(o, a));
+  const nearest = g => offices.filter(o=>o.group===g).slice(0, 3);
   let html = townSectionHtml(a);
   const town = bareTown(a.town).toLowerCase();
   const saved = savedContactsFor(a).filter(c=> bareTown(c.city).toLowerCase() !== town);
   if(saved.length) html += `<div class="call-group"><h3>Your Saved Contacts Nearby</h3>${saved.map(c=>contactRow(c, { noDelete:true, edit:true })).join('')}</div>`;
 
-  let ut = (a.utility || []).map(u=> phoneRow(u.name, (u.outage ? 'Outages & downed lines: ' + u.outage : 'Electric utility for this spot') + (u.phone && u.phone !== u.outage ? ' · Office: ' + u.phone : ''), u.outage || u.phone, '⚡', u.web)).join('');
+  let ut = (a.utility || []).map(u=> (u.outage || u.phone)
+    ? phoneRow(u.name, (u.outage ? 'Outages & downed lines: ' + u.outage : 'Electric utility for this spot (office number; outage line may differ)') + (u.phone && u.phone !== u.outage ? ' · Office: ' + u.phone : ''), u.outage || u.phone, '⚡', u.web)
+    : searchRow(u.name, 'Electric utility for this spot. No phone in the free data. Tap to find the outage number.', `${u.name} power outage phone number`, '⚡')).join('');
   if(!ut) ut = searchRow('Electric utility', 'Not identified yet. Search who serves ' + (a.town || 'this town') + '.', `electric utility serving ${a.town} ${st} outage phone`, '⚡');
   html += `<div class="call-group"><h3>Utilities &amp; Digging</h3>${ut}
     ${phoneRow('Call 811 before stump grinding', 'Free utility locate, any state. Call 2–3 business days ahead.', '811', '🚩')}
@@ -5950,9 +6054,16 @@ function callListHtml(a){
 
   const local = [...nearest('hall'), ...nearest('sheriff'), ...nearest('police').slice(0,1), ...nearest('ema'), ...nearest('fire').slice(0,1)];
   html += `<div class="call-group"><h3>Local Government &amp; Emergency</h3>
-    ${local.map(o=>phoneRow(o.name, (o.address || OFFICE_GROUPS.find(g=>g.key===o.group).label) + ' · ' + o.dist.toFixed(1) + ' mi', o.phone, OFFICE_GROUPS.find(g=>g.key===o.group).icon, o.web)).join('')}
+    ${local.map(o=>{ const G = OFFICE_GROUPS.find(g=>g.key===o.group); const sub = (o.address || G.label) + ' · ' + o.dist.toFixed(1) + ' mi';
+      return o.phone ? phoneRow(o.name, sub, o.phone, G.icon, o.web) : searchRow(o.name, sub + ' · no number in the free map data. Tap to look it up.', `${o.name} ${a.town || ''} ${st} phone`, G.icon); }).join('')}
     ${nearest('ema').length ? '' : searchRow(co + ' Emergency Management (EMA)', 'Storm debris rules, staging areas, credentials', `${co} ${st} emergency management agency phone`, '')}
-    ${nearest('sheriff').length ? '' : searchRow(co + ' Sheriff non-emergency', 'Road blocked, traffic control', `${co} ${st} sheriff non emergency number`, '')}</div>`;
+    ${nearest('sheriff').length ? '' : searchRow(co + ' Sheriff non-emergency', 'Road blocked, traffic control', `${co} ${st} sheriff non emergency number`, '')}
+    ${nearest('fire').length ? '' : searchRow(bareTown(a.town || '') + ' Fire Department non-emergency', 'Not in the free map data. Tap to look it up.', `${bareTown(a.town || '')} ${st} fire department non emergency phone`, '🚒')}</div>`;
+  // Other options close by, kept apart and labeled so they're never mistaken for this town's own.
+  const near = allOffices.filter(o=> !officeInArea(o, a) && ['hall','police','fire','sheriff','ema'].includes(o.group) && o.dist <= 15).slice(0, 6);
+  if(near.length) html += `<div class="call-group nearby-group"><h3>Nearby, outside ${escapeHtml(bareTown(a.town || 'this town'))}</h3>
+    <div class="hint" style="margin:0 0 8px;">Other towns and counties close by, in case you need them. Not ${escapeHtml(bareTown(a.town || 'this town'))}'s own offices.</div>
+    ${near.map(o=>{ const G = OFFICE_GROUPS.find(g=>g.key===o.group); return o.phone ? phoneRow(o.name, officePlace(o), o.phone, G.icon, o.web) : searchRow(o.name, officePlace(o) + ' · no number in map data', `${o.name} ${st} phone`, G.icon); }).join('')}</div>`;
   return html;
 }
 function fixLine(a){
@@ -6081,7 +6192,7 @@ function renderContacts(){
   cats.innerHTML = `<button class="live-cat${officeFilter==='all'?' active':''}" data-k="all"><span class="lc-icon">📋</span>All (${offices.length})</button>` +
     OFFICE_GROUPS.filter(g=>offices.some(o=>o.group===g.key)).map(g=>`<button class="live-cat${officeFilter===g.key?' active':''}" data-k="${g.key}"><span class="lc-icon">${g.icon}</span>${g.label}</button>`).join('');
   cats.querySelectorAll('.live-cat').forEach(b=> b.onclick = ()=>{ officeFilter = b.dataset.k; renderContacts(); });
-  const shown = offices.filter(o=> officeFilter === 'all' || o.group === officeFilter).slice(0, 60);
+  const shown = offices.filter(o=> officeFilter === 'all' || o.group === officeFilter).map(o=>({ o, inA: officeInArea(o, a) })).sort((x,y)=> (y.inA - x.inA) || (x.o.dist - y.o.dist)).map(x=>{ x.o._outside = !x.inA; return x.o; }).slice(0, 60);
   document.getElementById('officeResults').innerHTML = shown.length ? shown.map(o=>{
     const g = OFFICE_GROUPS.find(x=>x.key===o.group);
     const isSaved = officials.some(c=>c.name===o.name);
@@ -6201,7 +6312,10 @@ function attachTownAutocomplete(inputId, listId, onPick){
       if(m){ switchArea(m.id); } else toast('No signal, and no saved area by that name.');
       return;
     }
-    const loc = await safeGeocode(q);
+    // Use the top suggestion (US towns, nearest to you first) rather than a blind world-wide lookup
+    const first = results.find(r=> r.name.toLowerCase() === q.split(',')[0].trim().toLowerCase());
+    if(first && !/,/.test(q)){ input.value = first.name + (first.sub ? ', ' + first.sub : ''); onPick(first); return; }
+    const loc = await safeGeocode(/\b(usa|united states)\b/i.test(q) ? q : q + ', USA');
     if(loc) onPick({ name:q, lat:loc.lat, lng:loc.lng }); else toast('Town not found. Add the state.');
   });
 }
@@ -6360,7 +6474,7 @@ function drawWatchMap(al){
   if(!m){
     const a = currentArea();
     m = L.map(el, { zoomControl:true, attributionControl:false, zoomAnimation:false, fadeAnimation:false }).setView(a ? [a.lat, a.lng] : [40.5, -88.5], 5);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 12 }).addTo(m);
+    streetLayer(12).addTo(m);
     miniMaps.watchMap = m;
     const a2 = currentArea(); if(a2) L.circleMarker([a2.lat, a2.lng], { radius:6, color:'#fff', weight:2, fillColor:'#2f80ed', fillOpacity:1 }).bindTooltip(bareTown(a2.town)).addTo(m);
   }

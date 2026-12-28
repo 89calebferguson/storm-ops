@@ -1,6 +1,6 @@
 // Storm Ops service worker: keeps the app itself, the map library, fonts and
 // every map/satellite tile you've looked at available with no signal.
-const VERSION = 'stormops-v5.0.0';
+const VERSION = 'stormops-v5.1.0';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js',
@@ -18,7 +18,11 @@ self.addEventListener('activate', e=>{
 });
 
 const isTile = url => /tile\.openstreetmap\.org|(server\.arcgisonline\.com\/ArcGIS|clarity\.maptiles\.arcgis\.com\/arcgis)\/rest\/services\/(World_Imagery|Reference)/.test(url);
-const isStatic = url => /cdnjs\.cloudflare\.com|fonts\.(googleapis|gstatic)\.com/.test(url);
+const isStatic = url => /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(url);
+// OpenFreeMap street map: the style and tile index change when they publish new data, so
+// fetch those fresh (saved copy if no signal); the tiles, fonts and icons themselves never change.
+const isOfmMeta = url => /tiles\.openfreemap\.org\/(styles|planet)(\/[^/]*)?\/?$/.test(url);
+const isOfm = url => /tiles\.openfreemap\.org\//.test(url);
 
 async function trimTiles(){
   const c = await caches.open(TILE_CACHE);
@@ -37,8 +41,13 @@ self.addEventListener('fetch', e=>{
       .catch(()=>caches.match('./index.html')));
     return;
   }
+  if(isOfmMeta(url)){
+    e.respondWith(fetch(req).then(r=>{ if(r.ok){ const copy = r.clone(); caches.open(TILE_CACHE).then(c=>c.put(req, copy)); } return r; })
+      .catch(()=>caches.open(TILE_CACHE).then(c=>c.match(req)).then(hit=> hit || new Response('', { status: 504 }))));
+    return;
+  }
   // Map tiles: saved copy first (fast, works offline), fill in from the network.
-  if(isTile(url)){
+  if(isTile(url) || isOfm(url)){
     e.respondWith(caches.open(TILE_CACHE).then(async c=>{
       const hit = await c.match(req);
       if(hit) return hit;
